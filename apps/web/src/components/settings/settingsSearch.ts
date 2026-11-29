@@ -487,6 +487,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "yosi-send-to-group",
+    title: msg("Send thread to group"),
+    to: "/settings/fork",
+    searchTerms: ["yosi thread group folder shortcut keybinding keyboard move file bind reviews"],
+  },
+  {
     id: "fork-version",
     title: msg("Fork version"),
     to: "/settings/fork",

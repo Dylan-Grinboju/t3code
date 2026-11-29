@@ -87,6 +87,13 @@ export function moveThreadsToGroup(
   );
 }
 
+export function toggleThreadInGroup(groups: Groups, threadKey: string, groupId: string): Groups {
+  const member = groups.some(
+    (group) => group.id === groupId && group.threadKeys.includes(threadKey),
+  );
+  return moveThreadsToGroup(groups, [threadKey], member ? null : groupId);
+}
+
 function renameGroup(groups: Groups, groupId: string, name: string): Groups {
   return groups.map((group) => (group.id === groupId ? { ...group, name } : group));
 }
@@ -120,6 +127,9 @@ export const yosiThreadGroupActions = {
   },
   move(threadKeys: readonly string[], groupId: string | null) {
     updateGroups((groups) => moveThreadsToGroup(groups, threadKeys, groupId));
+  },
+  toggle(threadKey: string, groupId: string) {
+    updateGroups((groups) => toggleThreadInGroup(groups, threadKey, groupId));
   },
   rename(groupId: string, name: string) {
     updateGroups((groups) => renameGroup(groups, groupId, name));

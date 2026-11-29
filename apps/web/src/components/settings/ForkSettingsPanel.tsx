@@ -28,6 +28,7 @@ import { NewThreadMachineSettings } from "./NewThreadMachineSettings";
 import { PanelTabSettings } from "./PanelTabSettings";
 import { SidebarDisplaySettings } from "./SidebarDisplaySettings";
 import { YosiFeaturesSettings } from "./YosiFeaturesSettings";
+import { YosiSendToGroupSetting } from "./YosiSendToGroupSetting";
 
 const FORK_REPOSITORY_URL = "https://github.com/Dylan-Grinboju/t3code";
 
@@ -198,7 +199,7 @@ const FORK_FEATURES = [
   {
     title: msg("Thread groups"),
     description: msg(
-      "With Yosi features on under Yosi features above, right-click a thread and pick Move to group to file it in a named group that opens and closes. A thread working in a group waits at the bottom of the group instead of on the Working shelf. Right-click a group and pick Pin to bottom to keep it at the foot of the sidebar, just above the shelves.",
+      "With Yosi features on under Yosi features above, right-click a thread and pick Move to group to file it in a named group that opens and closes. A thread working in a group waits at the bottom of the group instead of on the Working shelf. Right-click a group and pick Pin to bottom to keep it at the foot of the sidebar, just above the shelves. Pick a group under Send thread to group above and its shortcut moves the open thread into that group, or back out.",
     ),
   },
   {
@@ -399,6 +400,7 @@ export function ForkSettingsPanel() {
       </SettingsSection>
       <SettingsSection id="fork-yosi-features" title={gt("Yosi features")}>
         <YosiFeaturesSettings />
+        <YosiSendToGroupSetting />
       </SettingsSection>
       <SettingsSection id="fork-features" title={gt("About the fork")} hideTitle>
         <AdvancedSettings label={gt("About the fork")} targetIds={[]}>

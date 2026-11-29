@@ -9,6 +9,7 @@ import {
   planYosiGroupDrop,
   removeGroup,
   sortYosiActiveThreads,
+  toggleThreadInGroup,
   type YosiThreadGroup,
 } from "./yosiThreadGroups";
 
@@ -48,6 +49,14 @@ describe("thread group membership", () => {
   it("moves nothing into a group that no longer exists", () => {
     const groups = [group("g1", ["a"])];
     expect(moveThreadsToGroup(groups, ["a"], "gone")).toBe(groups);
+  });
+
+  it("sends a thread to a group, and back to the list when it is already there", () => {
+    const groups = [group("g1", ["a"]), group("g2", ["b"])];
+    const sent = toggleThreadInGroup(groups, "a", "g2");
+    expect(sent).toEqual([group("g1", []), group("g2", ["b", "a"])]);
+    expect(toggleThreadInGroup(sent, "a", "g2")).toEqual([group("g1", []), group("g2", ["b"])]);
+    expect(toggleThreadInGroup(groups, "c", "gone")).toBe(groups);
   });
 });
 

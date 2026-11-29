@@ -304,6 +304,7 @@ import {
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
 import { useYosiFeatures } from "../lib/yosiFeatures";
+import { useYosiSendToGroupShortcut } from "./sidebar/yosiSendToGroup";
 import {
   arrangeYosiThreadGroups,
   isYosiGroupMarker,
@@ -1522,6 +1523,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const yosiParentByKey = yosi === null ? null : yosiNavigationParents(yosi, threadShellKey);
   const yosiDockMarker = yosi?.blocks.find((block) => block.firstPinned)?.marker ?? null;
+  useYosiSendToGroupShortcut(yosi !== null, routeRowThreadKey);
 
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
