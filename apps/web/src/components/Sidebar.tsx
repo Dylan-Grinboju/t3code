@@ -1521,6 +1521,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
   const yosiParentByKey = yosi === null ? null : yosiNavigationParents(yosi, threadShellKey);
+  const yosiDockMarker = yosi?.blocks.find((block) => block.firstPinned)?.marker ?? null;
 
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
@@ -2246,6 +2247,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledVisibleCount,
     routeThreadKey: routeRowThreadKey,
     snoozedThreadCount: snoozedThreads.length,
+    dockMarker: yosiDockMarker,
   });
   const draggedThreadKey = dragState?.activeKey;
   const draggedFromSection = dragState?.activeSection;
@@ -3933,6 +3935,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               memberCount={block.threads.length + block.workingThreads.length}
                               hiddenThreads={block.hiddenThreads}
                               dragging={from !== null}
+                              docked={block.firstPinned}
                             />,
                           );
                         }
@@ -4009,7 +4012,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="working-shelf-header"
                               marker="working-header"
-                              className="mt-auto"
+                              className={cn(yosiDockMarker === null && "mt-auto")}
                               label={gt("Working", { $context: "sidebar section" })}
                               count={workingThreads.length}
                               toggle={{
@@ -4024,7 +4027,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
                               marker="snoozed-header"
-                              className={cn(workingThreads.length === 0 && "mt-auto")}
+                              className={cn(
+                                yosiDockMarker === null && workingThreads.length === 0 && "mt-auto",
+                              )}
                               label={gt("Snoozed", { $context: "sidebar section" })}
                               count={snoozedThreads.length}
                               toggle={{
@@ -4040,7 +4045,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="settled-shelf-header"
                               marker="settled-header"
                               className={cn(
-                                workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
+                                yosiDockMarker === null &&
+                                  workingThreads.length + snoozedThreads.length === 0 &&
+                                  "mt-auto",
                               )}
                               label={gt("Settled", { $context: "sidebar section" })}
                               count={settledCount}

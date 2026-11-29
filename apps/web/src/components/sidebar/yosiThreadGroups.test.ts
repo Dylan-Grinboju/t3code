@@ -77,6 +77,25 @@ describe("arrangeYosiThreadGroups", () => {
     ]);
   });
 
+  it("lists groups pinned to the bottom last and marks the first of them", () => {
+    const { blocks } = arrangeYosiThreadGroups({
+      groups: [
+        { ...group("g1", ["a"]), pinned: true },
+        group("g2", ["b"]),
+        { ...group("g3", []), pinned: true },
+      ],
+      activeThreads: [t("a"), t("b")],
+      workingThreads: [],
+      keyOf,
+      routeThreadKey: null,
+    });
+    expect(blocks.map((block) => [block.marker, block.firstPinned])).toEqual([
+      ["yosi-group:g2", false],
+      ["yosi-group:g1", true],
+      ["yosi-group:g3", false],
+    ]);
+  });
+
   it("shows only the open thread of a closed group and counts the rest as hidden", () => {
     const [block] = arrangeYosiThreadGroups({
       groups: [group("g1", ["a", "b", "w"], true)],

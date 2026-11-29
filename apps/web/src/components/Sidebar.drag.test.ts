@@ -548,6 +548,34 @@ describe("sidebar drag projection", () => {
     expect(result.get("w")).toEqual({ ...stationary, y: -1 });
   });
 
+  it("keeps a group pinned to the bottom in place while a row above it moves", () => {
+    const items = [
+      pinnedHeader,
+      divider,
+      marker("active-placeholder"),
+      thread("a1", "active"),
+      thread("a2", "active"),
+      marker("yosi-group:g"),
+      thread("g1", "active"),
+      settledHeader,
+      thread("s", "settled"),
+    ];
+    const strategy = createSidebarSortingStrategy({
+      items,
+      settledOrder: ["s"],
+      settledExpanded: true,
+      dockMarker: "yosi-group:g",
+    });
+    const args = layout(items, "a2", "a1");
+    for (const rect of args.rects.slice(5)) {
+      rect.top += 400;
+      rect.bottom += 400;
+    }
+    for (const index of [5, 6, 7, 8]) {
+      expect(strategy({ ...args, index })).toEqual(stationary);
+    }
+  });
+
   it("updates the projection when the target or measured geometry changes", () => {
     const strategy = createSidebarSortingStrategy({
       items: pinned,

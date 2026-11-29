@@ -102,9 +102,13 @@ export function createSidebarSortingStrategy(input: {
   cardHeight?: number;
   slimHeight?: number;
   boundaryLabelHeight?: number;
+  dockMarker?: SidebarListMarker | null;
 }): SortingStrategy {
   if (input.enabled === false) return () => stationary;
   const { items } = input;
+  const isBottomAnchored = (item: SidebarListItem | undefined) =>
+    isShelfHeader(item) ||
+    (input.dockMarker != null && item?.kind === "marker" && item.marker === input.dockMarker);
   const indices = new Map(items.map((item, index) => [sidebarListItemId(item), index]));
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
   let transforms: ReturnType<SortingStrategy>[] | null = [];
@@ -223,7 +227,7 @@ export function createSidebarSortingStrategy(input: {
             ? fallback
             : (rect?.height ?? fallback);
     });
-    const firstShelf = items.findIndex(isShelfHeader);
+    const firstShelf = items.findIndex(isBottomAnchored);
     const shelfRect = rects[firstShelf];
     const beforeShelf = rects[firstShelf - 1];
     const lastRect = rects.at(-1);
@@ -237,7 +241,7 @@ export function createSidebarSortingStrategy(input: {
     const result = items.map(() => hidden);
     let top = rects[0].top;
     for (const [projectedIndex, item] of projected.entries()) {
-      if (isShelfHeader(item)) {
+      if (isBottomAnchored(item)) {
         top += shelfSpace;
         shelfSpace = 0;
       }

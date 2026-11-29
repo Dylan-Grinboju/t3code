@@ -20,6 +20,7 @@ const ThreadGroup = Schema.Struct({
   name: Schema.String,
   collapsed: Schema.Boolean,
   threadKeys: Schema.Array(Schema.String),
+  pinned: Schema.optional(Schema.Boolean),
 });
 const ThreadGroups = Schema.Array(ThreadGroup);
 export type YosiThreadGroup = typeof ThreadGroup.Type;
@@ -94,6 +95,10 @@ function setGroupCollapsed(groups: Groups, groupId: string, collapsed: boolean):
   return groups.map((group) => (group.id === groupId ? { ...group, collapsed } : group));
 }
 
+function setGroupPinned(groups: Groups, groupId: string, pinned: boolean): Groups {
+  return groups.map((group) => (group.id === groupId ? { ...group, pinned } : group));
+}
+
 export function removeGroup(groups: Groups, groupId: string): Groups {
   return groups.filter((group) => group.id !== groupId);
 }
@@ -122,6 +127,9 @@ export const yosiThreadGroupActions = {
   setCollapsed(groupId: string, collapsed: boolean) {
     updateGroups((groups) => setGroupCollapsed(groups, groupId, collapsed));
   },
+  setPinned(groupId: string, pinned: boolean) {
+    updateGroups((groups) => setGroupPinned(groups, groupId, pinned));
+  },
   remove(groupId: string) {
     updateGroups((groups) => removeGroup(groups, groupId));
   },
@@ -144,6 +152,7 @@ export function sortYosiActiveThreads<
 export interface YosiGroupBlock<T> {
   readonly group: YosiThreadGroup;
   readonly marker: YosiGroupMarker;
+  readonly firstPinned: boolean;
   readonly threads: readonly T[];
   readonly workingThreads: readonly T[];
   readonly visibleThreads: readonly T[];
@@ -172,15 +181,18 @@ export function arrangeYosiThreadGroups<T>(input: {
   const membersOf = (threads: readonly T[], groupId: string) =>
     threads.filter((thread) => groupIdByKey.get(keyOf(thread)) === groupId);
   const isRoute = (thread: T) => keyOf(thread) === routeThreadKey;
+  const pinned = groups.filter((group) => group.pinned === true);
+  const ordered = [...groups.filter((group) => group.pinned !== true), ...pinned];
   return {
     ungroupedThreads: activeThreads.filter((thread) => !groupIdByKey.has(keyOf(thread))),
     ungroupedWorkingThreads: workingThreads.filter((thread) => !groupIdByKey.has(keyOf(thread))),
-    blocks: groups.map((group) => {
+    blocks: ordered.map((group) => {
       const threads = membersOf(activeThreads, group.id);
       const working = membersOf(workingThreads, group.id);
       return {
         group,
         marker: yosiGroupMarker(group.id),
+        firstPinned: group === pinned[0],
         threads,
         workingThreads: working,
         visibleThreads: group.collapsed ? threads.filter(isRoute) : threads,

@@ -2,7 +2,7 @@ import { useGT } from "gt-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import { ChevronDownIcon, FolderIcon } from "lucide-react";
+import { ChevronDownIcon, FolderIcon, PinIcon } from "lucide-react";
 import { memo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { cn } from "~/lib/utils";
@@ -67,6 +67,7 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
   memberCount: number;
   hiddenThreads: readonly EnvironmentThreadShell[];
   dragging: boolean;
+  docked: boolean;
 }) {
   const gt = useGT();
   const { group, hiddenThreads } = props;
@@ -99,6 +100,9 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
           [
             { id: "rename", label: gt("Rename group"), icon: "pencil" },
             { id: "new", label: gt("New group"), icon: "folder-plus" },
+            group.pinned === true
+              ? { id: "unpin", label: gt("Unpin from bottom"), icon: "pin-off" }
+              : { id: "pin", label: gt("Pin to bottom"), icon: "pin" },
             {
               id: "delete",
               label: gt("Delete group"),
@@ -119,6 +123,12 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
         case "new":
           yosiThreadGroupActions.create([]);
           return;
+        case "pin":
+          yosiThreadGroupActions.setPinned(group.id, true);
+          return;
+        case "unpin":
+          yosiThreadGroupActions.setPinned(group.id, false);
+          return;
         case "delete":
           yosiThreadGroupActions.remove(group.id);
           return;
@@ -129,7 +139,7 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
     <SortableSidebarMarker
       marker={props.marker}
       data-testid="sidebar-yosi-group"
-      className="relative mx-0.5 mt-1"
+      className={cn("relative mx-0.5", props.docked ? "mt-auto pt-1" : "mt-1")}
     >
       {renaming ? (
         <div className="flex h-8 items-center gap-2 px-(--sidebar-row-content-inset)">
@@ -155,6 +165,13 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90">
             {group.name}
           </span>
+          {group.pinned === true ? (
+            <PinIcon
+              role="img"
+              aria-label={gt("Pinned to bottom")}
+              className="size-3 shrink-0 text-sidebar-muted-foreground"
+            />
+          ) : null}
           {dot ? (
             <span className={cn("size-1.5 shrink-0 rounded-full", GROUP_DOT_CLASS_NAME[dot])} />
           ) : null}
