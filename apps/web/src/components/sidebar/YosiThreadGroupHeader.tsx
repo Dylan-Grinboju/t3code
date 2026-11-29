@@ -135,6 +135,11 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
       }
     })();
   };
+  // Docked above the shelves, the header takes their inset and text size so the labels line up.
+  const inset = props.docked ? "px-2" : "px-(--sidebar-row-content-inset)";
+  const folderIcon = props.docked ? null : (
+    <FolderIcon aria-hidden className="size-3.5 shrink-0 text-sidebar-muted-foreground" />
+  );
   return (
     <SortableSidebarMarker
       marker={props.marker}
@@ -142,8 +147,8 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
       className={cn("relative mx-0.5", props.docked ? "mt-auto pt-1" : "mt-1")}
     >
       {renaming ? (
-        <div className="flex h-8 items-center gap-2 px-(--sidebar-row-content-inset)">
-          <FolderIcon aria-hidden className="size-3.5 shrink-0 text-sidebar-muted-foreground" />
+        <div className={cn("flex h-8 items-center gap-2", inset)}>
+          {folderIcon}
           <GroupNameInput name={group.name} onDone={finishRename} />
         </div>
       ) : (
@@ -157,12 +162,18 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
             openMenu({ x: event.clientX, y: event.clientY });
           }}
           className={cn(
-            "flex h-8 w-full cursor-pointer items-center gap-2 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "flex h-8 w-full cursor-pointer items-center gap-2 rounded-(--control-radius) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            inset,
             props.dragging && "bg-sidebar-row-hover/60",
           )}
         >
-          <FolderIcon aria-hidden className="size-3.5 shrink-0 text-sidebar-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90">
+          {folderIcon}
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate font-medium text-sidebar-foreground/90",
+              props.docked ? "text-xs" : "text-sm",
+            )}
+          >
             {group.name}
           </span>
           {group.pinned === true ? (
