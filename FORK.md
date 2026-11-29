@@ -9,6 +9,29 @@ applies. This file adds the rules for fork changes and wins where the two disagr
 - `upstream` is pingdotgg. Never push, open PRs, or comment there unless Dylan asks. Fork features are
   not upstream contributions.
 
+## Before adding anything
+
+Every fork feature is code Dylan carries through each upstream sync, so the default answer to a new
+one is no. Do this before proposing, mocking up or building a fork change, in a design chat as much
+as in an implementation task:
+
+1. **State the need without naming UI.** "Review threads crowd the threads I have to act on, and I
+   want to see when one finishes", not "a Reviews row with a badge".
+2. **Look for it in the app first.** Search the code and Settings, Labs included, before saying T3
+   cannot do something. The sidebar already has folders with a status dot, and threads can be
+   settled, pinned and snoozed. Some of this sits behind a setting.
+3. **Try a skill, a project or a setting.** If the need can be met with no code in this repo, that
+   is the recommendation, even when it is less polished.
+4. **Check upstream.** If upstream is building it, wait. An endpoint nothing calls yet or a Labs flag
+   usually means it is on its way.
+5. **Only then propose code, with its cost.** Name the concrete case the no-code option fails, the
+   upstream files touched, and any change to `packages/contracts` or the server. A new RPC or
+   contract field needs Dylan's explicit yes.
+
+When Dylan proposes a fork feature himself, run the same five steps and say what you found before
+elaborating on his idea. Disagree plainly. When an existing fork feature works badly, ask whether it
+should be removed before building on top of it.
+
 ## The flow for a fork change
 
 1. **Branch.** Work on a `t3/<topic>` worktree branch cut from current `origin/main`.
