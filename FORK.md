@@ -130,6 +130,11 @@ or summary if it does nothing on mobile, and make sure it does not break the mob
 
 Releases are built by `.github/workflows/sidebar-release.yml`, which runs only on demand.
 
+The workflow stays enabled between releases. Its only trigger is a manual dispatch, so disabling it
+protects nothing and makes step 2 fail. If you find it disabled, run
+`gh workflow enable sidebar-release.yml -R Dylan-Grinboju/t3code` and leave it enabled. Do not
+disable it after a release.
+
 1. Push the commits to `origin/main` first. The workflow builds the commit it is started from.
    Check that `version` in `apps/desktop/package.json` matches the upstream release `main` is based
    on. The workflow names the tag and the installers from it.
