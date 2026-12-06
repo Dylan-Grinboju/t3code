@@ -93,7 +93,10 @@ export async function loadCitedHistory(input: {
 export function matchesCitedMessage(entry: TimelineEntry | MessagesTimelineRow, messageId: string) {
   return (
     (entry.kind === "message" && entry.message.id === messageId) ||
-    ((entry.kind === "sent-message" || entry.kind === "task-card") && entry.id === messageId)
+    ((entry.kind === "sent-message" ||
+      entry.kind === "task-card" ||
+      entry.kind === "proposed-plan") &&
+      entry.id === messageId)
   );
 }
 
@@ -123,7 +126,7 @@ type ThreadDetail<K extends keyof typeof environmentThreadDetails> = Atom.Type<
  * settling. A thread that failed to load before any projection arrived counts
  * as settled, so the citation fails instead of waiting on the stream's retries.
  */
-export function citedThreadSnapshot(input: {
+function citedThreadSnapshot(input: {
   readonly thread: ThreadDetail<"quietThreadAtom">;
   readonly history: ThreadDetail<"historyAtom">;
   readonly status: ThreadDetail<"statusAtom">;
@@ -138,6 +141,7 @@ export function citedThreadSnapshot(input: {
   // Older pages merge into the visible turn items, not the message list.
   const item = input.thread.projection.visibleTurnItems.find(
     ({ item }) =>
+      (item.type === "proposed_plan" && item.id === input.messageId) ||
       ((item.type === "assistant_message" || item.type === "user_message") &&
         item.messageId === input.messageId) ||
       (item.type === "dynamic_tool" &&
@@ -147,7 +151,8 @@ export function citedThreadSnapshot(input: {
   )?.item;
   return {
     message: item === undefined ? null : item.type === "user_message" ? "other" : "assistant",
-    hasMoreHistory: input.history.hasMoreHistory,
+    // A message the thread lacks can also sit in a gap a jump left.
+    hasMoreHistory: input.history.hasMoreHistory || (input.history.gaps?.length ?? 0) > 0,
   };
 }
 
@@ -215,7 +220,7 @@ const citedHistoryAtom = Atom.family(
           const result = await runAtomCommand(
             get.registry,
             threadEnvironment.loadEarlierHistory,
-            { environmentId, input: { threadId, throughEntryId: messageId } },
+            { environmentId, input: { threadId, throughEntryId: messageId, detach: true } },
             { label: HISTORY_COMMAND_LABEL, reportFailure: false },
           );
           return result._tag === "Success"

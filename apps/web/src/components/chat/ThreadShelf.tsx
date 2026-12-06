@@ -65,7 +65,7 @@ export function ThreadShelf({
   const count = shelf.pins.length + savedImages.length + pendingImages.length;
   return (
     <section
-      aria-label={gt("Shelf")}
+      aria-label={gt`Shelf`}
       data-thread-shelf
       className="dropdown-glass overflow-hidden rounded-2xl p-3"
     >
@@ -91,7 +91,7 @@ export function ThreadShelf({
           >
             <button
               type="button"
-              aria-label={gt("Go to pinned text: {text}", { text: citation.text })}
+              aria-label={gt`Go to pinned text: ${{ text: citation.text }}`}
               className="block w-full rounded-lg py-2 pr-8 pl-2 text-left text-xs leading-relaxed hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
               onClick={() =>
                 void navigate(
@@ -110,7 +110,7 @@ export function ThreadShelf({
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label={gt("Unpin text")}
+                aria-label={gt`Unpin text`}
                 onClick={() => reportShelfWrite(useThreadShelfStore.getState().unpin(citation))}
               >
                 <XIcon />
@@ -186,7 +186,7 @@ function ShelfImage({
     <div className="group relative min-w-0">
       <button
         type="button"
-        aria-label={gt("Open screenshot: {name}", { name: image.name })}
+        aria-label={gt`Open screenshot: ${{ name: image.name }}`}
         disabled={!previewUrl}
         className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-background/40 hover:border-ring focus-visible:outline-2 focus-visible:outline-ring"
         onClick={() => {
@@ -234,7 +234,7 @@ function ShelfImage({
         <Button
           size="icon-xs"
           variant="media-close"
-          aria-label={gt("Remove screenshot from shelf: {name}", { name: image.name })}
+          aria-label={gt`Remove screenshot from shelf: ${{ name: image.name }}`}
           onClick={() =>
             reportShelfWrite(useThreadShelfStore.getState().dismissImage(threadRef, image.id))
           }

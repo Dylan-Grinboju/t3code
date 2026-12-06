@@ -56,10 +56,7 @@ function StatusStripThreads() {
           ? { label: msg("Not started"), icon: CircleDotIcon, color: "text-muted-foreground" }
           : STATUS_INDICATORS[status];
       const Icon = indicator.icon;
-      const label = gt("{title}: {status}", {
-        title: thread.title,
-        status: messages(indicator.label),
-      });
+      const label = gt`${{ title: thread.title }}: ${{ status: messages(indicator.label) }}`;
       return (
         <Tooltip key={scopedThreadKey(ref)}>
           <TooltipTrigger
@@ -89,7 +86,7 @@ export function SidebarStatusStrip() {
 
   return (
     <nav
-      aria-label={gt("Chat status strip")}
+      aria-label={gt`Chat status strip`}
       data-sidebar-status-strip=""
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse" || event.pointerType === "pen") setHoverOpen(true);

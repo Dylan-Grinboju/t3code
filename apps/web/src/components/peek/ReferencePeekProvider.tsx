@@ -79,14 +79,14 @@ export function ReferencePeekProvider({ children }: { children: ReactNode }) {
           {target ? (
             <>
               <DialogHeader>
-                <DialogTitle>{gt("Peek: {title}", { title: target.title })}</DialogTitle>
+                <DialogTitle>{gt`Peek: ${{ title: target.title }}`}</DialogTitle>
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs text-muted-foreground">
                     <T>Escape to return</T>
                   </span>
                   <Button size="sm" variant="outline" onClick={promote}>
                     <ArrowUpRightIcon />
-                    {target.kind === "file" ? gt("Open in panel") : gt("Open thread")}
+                    {target.kind === "file" ? gt`Open in panel` : gt`Open thread`}
                   </Button>
                 </div>
               </DialogHeader>

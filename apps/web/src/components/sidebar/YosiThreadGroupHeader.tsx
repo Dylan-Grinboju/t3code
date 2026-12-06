@@ -50,7 +50,7 @@ function GroupNameInput(props: { name: string; onDone: (name: string | null) => 
       autoFocus
       value={value}
       dir="auto"
-      aria-label={gt("Group name")}
+      aria-label={gt`Group name`}
       onChange={(event) => setValue(event.target.value)}
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={handleKeyDown}
@@ -98,15 +98,15 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
       const clicked = await settlePromise(() =>
         api.contextMenu.show(
           [
-            { id: "rename", label: gt("Rename group"), icon: "pencil" },
-            { id: "new", label: gt("New group"), icon: "folder-plus" },
+            { id: "rename", label: gt`Rename group`, icon: "pencil" },
+            { id: "new", label: gt`New group`, icon: "folder-plus" },
             group.pinned === true
-              ? { id: "unpin", label: gt("Unpin from bottom"), icon: "pin-off" }
-              : { id: "pin", label: gt("Pin to bottom"), icon: "pin" },
+              ? { id: "unpin", label: gt`Unpin from bottom`, icon: "pin-off" }
+              : { id: "pin", label: gt`Pin to bottom`, icon: "pin" },
             {
               id: "delete",
-              label: gt("Delete group"),
-              detail: gt("Its threads stay"),
+              label: gt`Delete group`,
+              detail: gt`Its threads stay`,
               icon: "trash",
               destructive: true,
               separatorBefore: true,
@@ -179,7 +179,7 @@ export const YosiThreadGroupHeader = memo(function YosiThreadGroupHeader(props: 
           {group.pinned === true ? (
             <PinIcon
               role="img"
-              aria-label={gt("Pinned to bottom")}
+              aria-label={gt`Pinned to bottom`}
               className="size-3 shrink-0 text-sidebar-muted-foreground"
             />
           ) : null}

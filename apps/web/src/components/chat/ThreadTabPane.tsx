@@ -143,7 +143,7 @@ function ThreadTabCheckoutMenu(props: {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Could not change the checkout"),
+        title: gt`Could not change the checkout`,
         ...(error instanceof Error ? { description: error.message } : {}),
       });
     } else if (result._tag === "Success" && next === NEW_WORKTREE) {
@@ -152,7 +152,7 @@ function ThreadTabCheckoutMenu(props: {
   };
   return (
     <Menu>
-      <MenuTrigger render={<Button variant="ghost" size="xs" aria-label={gt("Checkout")} />}>
+      <MenuTrigger render={<Button variant="ghost" size="xs" aria-label={gt`Checkout`} />}>
         {current === null ? <FolderIcon /> : <FolderGitIcon />}
         <span className="max-w-32 truncate">
           {checkoutLabel(current, main.worktreePath, messages)}
@@ -226,7 +226,7 @@ function ThreadTabPane(props: PaneProps) {
         className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3"
       >
         <span className="min-w-0 flex-1 truncate text-xs font-medium">
-          {shell?.title ?? gt("Thread")}
+          {shell?.title ?? gt`Thread`}
         </span>
         {empty && canOperate ? (
           <ThreadTabCheckoutMenu threadRef={threadRef} mainRef={parentRef} onMakeMain={makeMain} />
@@ -238,7 +238,7 @@ function ThreadTabPane(props: PaneProps) {
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Make main thread")}
+                aria-label={gt`Make main thread`}
                 disabled={shell === null}
                 onClick={makeMain}
               >
@@ -253,7 +253,7 @@ function ThreadTabPane(props: PaneProps) {
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Close thread tab")}
+          aria-label={gt`Close thread tab`}
           onClick={props.onClose}
         >
           <XIcon />
@@ -314,7 +314,7 @@ export function useNewThreadTab(host: ScopedThreadRef | null) {
         const error = squashAtomCommandFailure(result);
         toastManager.add({
           type: "error",
-          title: gt("Could not start a thread"),
+          title: gt`Could not start a thread`,
           ...(error instanceof Error ? { description: error.message } : {}),
         });
       }
@@ -323,8 +323,8 @@ export function useNewThreadTab(host: ScopedThreadRef | null) {
     if (!(await waitForThreadShell(scopeThreadRef(host.environmentId, threadId)))) {
       toastManager.add({
         type: "error",
-        title: gt("Could not open the thread"),
-        description: gt("The thread was created, but it did not reach this client."),
+        title: gt`Could not open the thread`,
+        description: gt`The thread was created, but it did not reach this client.`,
       });
       return false;
     }

@@ -100,13 +100,29 @@ type SidebarInstanceContextProps = {
   side: "left" | "right";
 };
 
+type SidebarMobileContextProps = Pick<
+  SidebarContextProps,
+  "isMobile" | "setOpenMobile" | "onCollapse"
+>;
+
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
+// Unchanged by open and close, so the thread list does not re-render every row on each toggle.
+const SidebarMobileContext = React.createContext<SidebarMobileContextProps | null>(null);
 const SidebarInstanceContext = React.createContext<SidebarInstanceContextProps | null>(null);
 
 function useSidebar() {
   const context = React.use(SidebarContext);
   if (!context) {
     throw new Error("useSidebar must be used within a SidebarProvider.");
+  }
+
+  return context;
+}
+
+function useSidebarMobile() {
+  const context = React.use(SidebarMobileContext);
+  if (!context) {
+    throw new Error("useSidebarMobile must be used within a SidebarProvider.");
   }
 
   return context;
@@ -310,64 +326,71 @@ function SidebarProvider({
     toggleSidebar: store.toggle,
     onCollapse: store.onCollapse,
   };
+  const mobileContextValue = {
+    isMobile,
+    setOpenMobile: store.setOpenMobile,
+    onCollapse: store.onCollapse,
+  };
 
   return (
     <SidebarContext value={contextValue}>
-      <div
-        className={cn(
-          "group/sidebar-wrapper flex min-h-svh w-full",
-          SIDEBAR_TITLEBAR_CONTROL_SIZE,
-          className,
-        )}
-        onPointerLeave={() => store.setHoverOpen(false)}
-        onPointerMove={(event) => {
-          if (!hoverOpen || event.pointerType === "touch") return;
-          const panel = event.currentTarget.querySelector('[data-slot="sidebar-container"]');
-          if (!panel || event.clientX <= panel.getBoundingClientRect().width) return;
-          if (
-            event.target instanceof Element &&
-            event.target.closest("[data-sidebar-hover-surface]")
-          )
-            return;
-          store.setHoverOpen(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && !event.defaultPrevented && hoverOpen) {
-            event.preventDefault();
+      <SidebarMobileContext value={mobileContextValue}>
+        <div
+          className={cn(
+            "group/sidebar-wrapper flex min-h-svh w-full",
+            SIDEBAR_TITLEBAR_CONTROL_SIZE,
+            className,
+          )}
+          onPointerLeave={() => store.setHoverOpen(false)}
+          onPointerMove={(event) => {
+            if (!hoverOpen || event.pointerType === "touch") return;
+            const panel = event.currentTarget.querySelector('[data-slot="sidebar-container"]');
+            if (!panel || event.clientX <= panel.getBoundingClientRect().width) return;
+            if (
+              event.target instanceof Element &&
+              event.target.closest("[data-sidebar-hover-surface]")
+            )
+              return;
             store.setHoverOpen(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !event.defaultPrevented && hoverOpen) {
+              event.preventDefault();
+              store.setHoverOpen(false);
+            }
+          }}
+          data-sidebar-mode={displayMode}
+          data-sidebar-hover-open={hoverOpen || undefined}
+          data-sidebar-state={state}
+          data-slot="sidebar-wrapper"
+          style={
+            {
+              "--sidebar-width": SIDEBAR_WIDTH,
+              "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+              "--sidebar-strip-width": "2rem",
+              "--sidebar-hover-gap-width":
+                displayMode === "strip" ? "var(--sidebar-strip-width)" : "0px",
+              "--workspace-titlebar-content-left":
+                "calc(var(--workspace-controls-left) + var(--workspace-titlebar-control-size) + var(--workspace-titlebar-control-gap))",
+              ...style,
+            } as React.CSSProperties
           }
-        }}
-        data-sidebar-mode={displayMode}
-        data-sidebar-hover-open={hoverOpen || undefined}
-        data-sidebar-state={state}
-        data-slot="sidebar-wrapper"
-        style={
-          {
-            "--sidebar-width": SIDEBAR_WIDTH,
-            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-            "--sidebar-strip-width": "2rem",
-            "--sidebar-hover-gap-width":
-              displayMode === "strip" ? "var(--sidebar-strip-width)" : "0px",
-            "--workspace-titlebar-content-left":
-              "calc(var(--workspace-controls-left) + var(--workspace-titlebar-control-size) + var(--workspace-titlebar-control-gap))",
-            ...style,
-          } as React.CSSProperties
-        }
-        {...props}
-      >
-        {!isMobile && hoverEnabled && displayMode !== "expanded" && (
-          <div
-            aria-hidden="true"
-            data-sidebar-hover-edge=""
-            className="fixed inset-y-0 left-0 z-60 w-2 [-webkit-app-region:no-drag]"
-            onPointerEnter={(event) => {
-              if (event.pointerType === "mouse" || event.pointerType === "pen")
-                store.setHoverOpen(true);
-            }}
-          />
-        )}
-        {children}
-      </div>
+          {...props}
+        >
+          {!isMobile && hoverEnabled && displayMode !== "expanded" && (
+            <div
+              aria-hidden="true"
+              data-sidebar-hover-edge=""
+              className="fixed inset-y-0 left-0 z-60 w-2 [-webkit-app-region:no-drag]"
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse" || event.pointerType === "pen")
+                  store.setHoverOpen(true);
+              }}
+            />
+          )}
+          {children}
+        </div>
+      </SidebarMobileContext>
     </SidebarContext>
   );
 }
@@ -478,7 +501,7 @@ function Sidebar({
             }
           >
             <SheetHeader className="sr-only">
-              <SheetTitle>{props["aria-label"] ?? gt("Sidebar")}</SheetTitle>
+              <SheetTitle>{props["aria-label"] ?? gt`Sidebar`}</SheetTitle>
               <SheetDescription>
                 <T>Displays the mobile sidebar.</T>
               </SheetDescription>
@@ -675,7 +698,7 @@ function SidebarRestoreHandle({ options }: { options: SidebarResolvedResizableOp
       onPointerLeave={() => setNear(false)}
     >
       <button
-        aria-label={gt("Show sidebar")}
+        aria-label={gt`Show sidebar`}
         className={cn(
           "absolute inset-0 cursor-e-resize before:absolute before:inset-y-0 before:left-0 before:w-1/2 before:rounded-md before:bg-sidebar-border",
           !near && "opacity-0",
@@ -718,8 +741,8 @@ function SidebarRail({
   const suppressClickRef = React.useRef(false);
   const resolvedResizable = sidebarInstance?.resizable ?? null;
   const canResize = resolvedResizable !== null && open && !hoverOpen;
-  const railLabel = canResize ? gt("Resize Sidebar") : gt("Toggle Sidebar");
-  const railTitle = canResize ? gt("Drag to resize sidebar") : gt("Toggle Sidebar");
+  const railLabel = canResize ? gt`Resize Sidebar` : gt`Toggle Sidebar`;
+  const railTitle = canResize ? gt`Drag to resize sidebar` : gt`Toggle Sidebar`;
   const resize = useResizeDrag<HTMLButtonElement>((event) => {
     const options = resolvedResizable;
     if (!options || !open || hoverOpen) return null;
@@ -1155,5 +1178,6 @@ export {
   SidebarTrigger,
   useMobileSidebarSheetMounted,
   useSidebar,
+  useSidebarMobile,
   useSidebarVisibility,
 };

@@ -57,7 +57,7 @@ export function ThreadLinksPanel({
         key={`github:${key}`}
         id="github"
         linkedRows={<div ref={pullRequestSlotRef} className="flex flex-col" />}
-        title={gt("Pull requests")}
+        title={gt`Pull requests`}
         threadRef={threadRef}
         links={links.filter((link) => {
           if (link.kind !== "pull") return false;
@@ -68,7 +68,7 @@ export function ThreadLinksPanel({
       <ThreadLinkGroup
         key={`jira:${key}`}
         id="jira"
-        title={gt("Jira")}
+        title={gt`Jira`}
         threadRef={threadRef}
         links={links.filter((link) => link.kind === "jira")}
       />
@@ -96,7 +96,7 @@ function ThreadLinkGroup(props: {
     event.preventDefault();
     void openLink(link.url, { event }).catch((error: unknown) => {
       console.error(error);
-      toastManager.add({ type: "error", title: gt("Unable to open link") });
+      toastManager.add({ type: "error", title: gt`Unable to open link` });
     });
   };
 
@@ -167,8 +167,8 @@ function ThreadLinkGroup(props: {
             <ChevronUpIcon aria-hidden className="size-4 shrink-0" />
           )}
           {hiddenCount > 0
-            ? gt("Show {count} more", { count: Math.min(hiddenCount, LINK_PAGE_COUNT) })
-            : gt("Show less")}
+            ? gt`Show ${{ count: Math.min(hiddenCount, LINK_PAGE_COUNT) }} more`
+            : gt`Show less`}
         </ThreadDetailsControl>
       ) : null}
     </ThreadDetailsSection>
@@ -193,8 +193,8 @@ function ThreadLinkCopyButton(props: { readonly url: string }) {
       part="icon"
       variant="ghost"
       tone="muted"
-      aria-label={gt("Copy link")}
-      title={gt("Copy link")}
+      aria-label={gt`Copy link`}
+      title={gt`Copy link`}
       onClick={() => copyToClipboard(props.url, undefined)}
     >
       {isCopied ? (

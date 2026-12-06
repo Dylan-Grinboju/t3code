@@ -20,7 +20,7 @@ export function useSidebarEnvironmentScope(labels: ReadonlyMap<EnvironmentId, st
     labels.size < 2 && id === null
       ? []
       : [
-          { ...ALL_ENVIRONMENTS, label: gt("All environments") },
+          { ...ALL_ENVIRONMENTS, label: gt`All environments` },
           ...Array.from(labels, ([environmentId, label]) => ({
             kind: "environment" as const,
             value: `environment:id:${environmentId}`,

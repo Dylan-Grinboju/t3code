@@ -32,8 +32,8 @@ export function BotHeaderActions({ threadRef }: { threadRef: ScopedThreadRef }) 
             <Button
               variant="ghost-muted"
               size="icon-sm"
-              aria-label={gt("Bot work")}
-              title={gt("Bot work")}
+              aria-label={gt`Bot work`}
+              title={gt`Bot work`}
             />
           }
         >
@@ -44,7 +44,7 @@ export function BotHeaderActions({ threadRef }: { threadRef: ScopedThreadRef }) 
           align="end"
           width="lg"
           padding="none"
-          aria-label={gt("Bot work")}
+          aria-label={gt`Bot work`}
         >
           <BotWorkPanel threadRef={threadRef} />
         </PopoverPopup>
@@ -52,8 +52,8 @@ export function BotHeaderActions({ threadRef }: { threadRef: ScopedThreadRef }) 
       <Button
         variant="ghost-muted"
         size="icon-sm"
-        aria-label={gt("Bot settings")}
-        title={gt("Bot settings")}
+        aria-label={gt`Bot settings`}
+        title={gt`Bot settings`}
         onClick={() => openBotSettings(threadRef)}
       >
         <Settings2Icon aria-hidden />

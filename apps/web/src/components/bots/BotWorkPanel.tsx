@@ -48,9 +48,9 @@ function WorkConversation({
       >
         {shell
           ? shell.settledOverride === "settled"
-            ? gt("Done")
+            ? gt`Done`
             : messages(botStatus(shell).label)
-          : gt("Open conversation")}
+          : gt`Open conversation`}
       </span>
       <ArrowUpRightIcon
         aria-hidden
@@ -89,7 +89,7 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
   );
   return (
     <section
-      aria-label={gt("Bot work")}
+      aria-label={gt`Bot work`}
       className="max-h-[60dvh] overflow-y-auto overscroll-contain p-4"
     >
       {conversations.length > 0 && (

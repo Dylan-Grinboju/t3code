@@ -99,14 +99,14 @@ export function BotSkillInput({
           name="skillPath"
           required
           maxLength={2048}
-          placeholder={gt("Search skills or paste a path")}
+          placeholder={gt`Search skills or paste a path`}
           onFocus={onSearch}
         />
         <ComboboxPopup className="w-[min(28rem,var(--available-width))]">
           <ComboboxEmpty>
             {scanning
-              ? gt("Looking for skills…")
-              : gt("No matching skills. You can paste a skill path.")}
+              ? gt`Looking for skills…`
+              : gt`No matching skills. You can paste a skill path.`}
           </ComboboxEmpty>
           <ComboboxList>
             {(path: string) => {

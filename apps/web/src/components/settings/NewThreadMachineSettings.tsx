@@ -17,9 +17,7 @@ export function NewThreadMachineSettings() {
     return (
       <SettingsRow
         {...setting("new-thread-machines")}
-        description={gt(
-          "Connect another machine to choose which ones the new thread picker lists.",
-        )}
+        description={gt`Connect another machine to choose which ones the new thread picker lists.`}
       />
     );
   }
@@ -28,9 +26,7 @@ export function NewThreadMachineSettings() {
     <>
       <SettingsRow
         {...setting("new-thread-machines")}
-        description={gt(
-          "Hidden machines' projects stay out of New thread in… until you type a search. Ctrl+Tab in the picker steps through each machine, hidden ones included.",
-        )}
+        description={gt`Hidden machines' projects stay out of New thread in… until you type a search. Ctrl+Tab in the picker steps through each machine, hidden ones included.`}
       />
       {environments.map((environment) => {
         const label =
@@ -43,7 +39,7 @@ export function NewThreadMachineSettings() {
               <Switch
                 checked={!hidden.has(environment.environmentId)}
                 onCheckedChange={(checked) => setHidden(environment.environmentId, !checked)}
-                aria-label={gt("Show {label} projects in the new thread picker", { label })}
+                aria-label={gt`Show ${{ label }} projects in the new thread picker`}
               />
             }
           />

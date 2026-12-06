@@ -41,7 +41,7 @@ export function TaskCardLinks({
     if (event.button !== 0 || event.metaKey || event.ctrlKey) return;
     event.preventDefault();
     void openLink(link.href, { event }).catch(() => {
-      toastManager.add({ type: "error", title: gt("Unable to open task source") });
+      toastManager.add({ type: "error", title: gt`Unable to open task source` });
     });
   }
 

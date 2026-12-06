@@ -25,13 +25,11 @@ export function PanelTabSettings() {
     <>
       <SettingsRow
         {...setting("panel-subagent-tabs")}
-        description={gt(
-          "Open each subagent an agent starts as a tab in its parent thread's right panel. Off by default, as upstream.",
-        )}
+        description={gt`Open each subagent an agent starts as a tab in its parent thread's right panel. Off by default, as upstream.`}
         resetAction={
           subagentTabs ? (
             <SettingResetButton
-              ariaLabel={gt("Reset open subagents as tabs to default")}
+              ariaLabel={gt`Reset open subagents as tabs to default`}
               onClick={() => setSubagentTabs(false)}
             />
           ) : null
@@ -40,19 +38,17 @@ export function PanelTabSettings() {
           <Switch
             checked={subagentTabs}
             onCheckedChange={(checked) => setSubagentTabs(Boolean(checked))}
-            aria-label={gt("Open subagents as tabs")}
+            aria-label={gt`Open subagents as tabs`}
           />
         }
       />
       <SettingsRow
         {...setting("panel-always-full-screen")}
-        description={gt(
-          "Open the right panel maximized whenever it shows a tab, with the chat floating over it. With subagent tabs on, a new subagent opens the panel this way with the main chat in view.",
-        )}
+        description={gt`Open the right panel maximized whenever it shows a tab, with the chat floating over it. With subagent tabs on, a new subagent opens the panel this way with the main chat in view.`}
         resetAction={
           fullScreen ? (
             <SettingResetButton
-              ariaLabel={gt("Reset full screen right panel to default")}
+              ariaLabel={gt`Reset full screen right panel to default`}
               onClick={() => setFullScreen(false)}
             />
           ) : null
@@ -61,19 +57,17 @@ export function PanelTabSettings() {
           <Switch
             checked={fullScreen}
             onCheckedChange={(checked) => setFullScreen(Boolean(checked))}
-            aria-label={gt("Always open the right panel full screen")}
+            aria-label={gt`Always open the right panel full screen`}
           />
         }
       />
       <SettingsRow
         {...setting("panel-tab-history")}
-        description={gt(
-          "Back and Forward, including mouse buttons, return to the previous right panel tab or the main chat before switching threads. Off by default, as upstream.",
-        )}
+        description={gt`Back and Forward, including mouse buttons, return to the previous right panel tab or the main chat before switching threads. Off by default, as upstream.`}
         resetAction={
           tabHistory ? (
             <SettingResetButton
-              ariaLabel={gt("Reset back and forward through tabs to default")}
+              ariaLabel={gt`Reset back and forward through tabs to default`}
               onClick={() => setTabHistory(false)}
             />
           ) : null
@@ -82,17 +76,17 @@ export function PanelTabSettings() {
           <Switch
             checked={tabHistory}
             onCheckedChange={(checked) => setTabHistory(Boolean(checked))}
-            aria-label={gt("Back and Forward through tabs")}
+            aria-label={gt`Back and Forward through tabs`}
           />
         }
       />
       <SettingsRow
         {...setting("panel-tab-size")}
-        description={gt("Height and text size of the tabs along the top of the right panel.")}
+        description={gt`Height and text size of the tabs along the top of the right panel.`}
         resetAction={
           tabSize !== "default" ? (
             <SettingResetButton
-              ariaLabel={gt("Reset panel tab size to default")}
+              ariaLabel={gt`Reset panel tab size to default`}
               onClick={() => setTabSize("default")}
             />
           ) : null
@@ -105,7 +99,7 @@ export function PanelTabSettings() {
                 if (size === "default" || size === "large" || size === "larger") setTabSize(size);
               }}
             >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt("Panel tab size")}>
+              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Panel tab size`}>
                 <SelectValue>{TAB_SIZE_LABELS[tabSize]}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>

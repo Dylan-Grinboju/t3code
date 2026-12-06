@@ -43,19 +43,15 @@ export function YosiSendToGroupSetting() {
 
   return (
     <SettingsUnavailableGroup
-      message={
-        unavailable ? gt("Needs Yosi features on and at least one thread group.") : undefined
-      }
+      message={unavailable ? gt`Needs Yosi features on and at least one thread group.` : undefined}
     >
       <SettingsRow
         {...setting("yosi-send-to-group")}
-        description={gt(
-          "Pick a group, then press the shortcut in an open thread to move it into that group, and again to take it out. Off by default, as upstream. While on, the shortcut does this instead of anything else on the same keys, such as Force Reload.",
-        )}
+        description={gt`Pick a group, then press the shortcut in an open thread to move it into that group, and again to take it out. Off by default, as upstream. While on, the shortcut does this instead of anything else on the same keys, such as Force Reload.`}
         resetAction={
           group !== undefined || shortcut !== DEFAULT_SEND_TO_GROUP_SHORTCUT ? (
             <SettingResetButton
-              ariaLabel={gt("Reset send thread to group to default")}
+              ariaLabel={gt`Reset send thread to group to default`}
               onClick={() =>
                 setSendToGroup({ groupId: null, shortcut: DEFAULT_SEND_TO_GROUP_SHORTCUT })
               }
@@ -74,9 +70,9 @@ export function YosiSendToGroupSetting() {
               <SelectTrigger
                 size="sm"
                 className="w-full min-w-0"
-                aria-label={gt("Send thread to group")}
+                aria-label={gt`Send thread to group`}
               >
-                <SelectValue>{group?.name ?? gt("Off")}</SelectValue>
+                <SelectValue>{group?.name ?? gt`Off`}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value={OFF}>
@@ -96,15 +92,13 @@ export function YosiSendToGroupSetting() {
               className="shrink-0"
               disabled={unavailable}
               aria-pressed={recording}
-              aria-label={gt("Change send thread to group shortcut, currently {shortcut}", {
-                shortcut: shortcutLabel,
-              })}
+              aria-label={gt`Change send thread to group shortcut, currently ${{ shortcut: shortcutLabel }}`}
               data-keybinding-capture=""
               onClick={() => setRecording(true)}
               onBlur={() => setRecording(false)}
               onKeyDown={record}
             >
-              {recording ? gt("Press shortcut") : shortcutLabel}
+              {recording ? gt`Press shortcut` : shortcutLabel}
             </Button>
           </div>
         }

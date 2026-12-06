@@ -65,7 +65,7 @@ export function ThreadContextChip(props: {
                 draggable={false}
               />
             }
-            aria-label={gt("Thread, {title}", { title })}
+            aria-label={gt`Thread, ${{ title }}`}
             data-markdown-copy={props.copyMarkdown}
             className="no-underline"
             onClick={(event) => {
@@ -93,7 +93,7 @@ export function ThreadContextChip(props: {
           project={project}
           shell={shell}
           unreadable={props.unreadable === true}
-          openHint={peek && !props.unreadable ? gt("Open thread · Shift-click to peek") : undefined}
+          openHint={peek && !props.unreadable ? gt`Open thread · Shift-click to peek` : undefined}
         />
       </ThreadHoverCardPopup>
     </Tooltip>

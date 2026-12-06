@@ -18,7 +18,7 @@ export function useWaitingReviewsBanner(
     Schema.Boolean,
   );
   if (!reviews?.length) return null;
-  const title = gt("Waiting reviews ({count})", { count: reviews.length });
+  const title = gt`Waiting reviews (${{ count: reviews.length }})`;
   return {
     id: "waiting-reviews",
     variant: "default",
@@ -41,10 +41,10 @@ export function useWaitingReviewsBanner(
             <Button
               variant="ghost-muted"
               size="xs"
-              aria-label={gt("Draft an update request for {title}", { title: review.title })}
+              aria-label={gt`Draft an update request for ${{ title: review.title }}`}
               onClick={() => draftUpdate(review.url)}
             >
-              {gt("Draft")}
+              {gt`Draft`}
             </Button>
           </li>
         ))}

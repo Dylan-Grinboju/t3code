@@ -43,7 +43,7 @@ export function BotsSidebar({
   if (bots.length === 0) return null;
   return (
     <nav
-      aria-label={gt("Bots")}
+      aria-label={gt`Bots`}
       className="max-h-[30vh] shrink-0 overflow-y-auto border-b border-sidebar-border pb-2"
     >
       {bots.map((bot) => (
@@ -87,7 +87,7 @@ function BotRow({ bot, ...props }: BotRowProps & { bot: EnvironmentThreadShell }
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
       <span className="truncate">
         {status.needsYou
-          ? gt("Needs you · {status}", { status: messages(status.label) })
+          ? gt`Needs you · ${{ status: messages(status.label) }}`
           : messages(status.label)}
       </span>
     </span>
@@ -143,7 +143,7 @@ function BotRow({ bot, ...props }: BotRowProps & { bot: EnvironmentThreadShell }
           {!!bot.waitingReviews?.length && (
             <span
               className="shrink-0 rounded-full bg-warning-surface px-1.5 text-2xs text-warning-foreground tabular-nums"
-              aria-label={gt("Waiting reviews ({count})", { count: bot.waitingReviews.length })}
+              aria-label={gt`Waiting reviews (${{ count: bot.waitingReviews.length }})`}
             >
               {bot.waitingReviews.length}
             </span>

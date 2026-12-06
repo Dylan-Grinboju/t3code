@@ -113,8 +113,8 @@ export function removeGroup(groups: Groups, groupId: string): Groups {
 function defaultGroupName(groups: Groups): string {
   const names = new Set(groups.map((group) => group.name));
   let index = groups.length + 1;
-  while (names.has(m(msg("Group {index}", { index })))) index += 1;
-  return m(msg("Group {index}", { index }));
+  while (names.has(m(msg`Group ${{ index }}`))) index += 1;
+  return m(msg`Group ${{ index }}`);
 }
 
 export const useYosiGroupRename = create<{ groupId: string | null }>(() => ({ groupId: null }));
@@ -415,7 +415,7 @@ function yosiThreadMenuItems(input: {
   return [
     {
       id: "yosi-group:menu",
-      label: count > 1 ? m(msg("Move to group ({count})", { count })) : m(msg("Move to group")),
+      label: count > 1 ? m(msg`Move to group (${{ count }})`) : m(msg("Move to group")),
       icon: "folder",
       separatorBefore: true,
       children: [
@@ -437,9 +437,7 @@ function yosiThreadMenuItems(input: {
           {
             id: "yosi-group:remove" as const,
             label:
-              count > 1
-                ? m(msg("Remove from group ({count})", { count }))
-                : m(msg("Remove from group")),
+              count > 1 ? m(msg`Remove from group (${{ count }})`) : m(msg("Remove from group")),
           },
         ]
       : []),

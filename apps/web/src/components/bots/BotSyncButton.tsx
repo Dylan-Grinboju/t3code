@@ -50,9 +50,7 @@ export function BotSyncButton({
         toastManager.add(
           stackedThreadToast({
             type: started ? "success" : "info",
-            title: started
-              ? gt("Background sync started")
-              : gt("Background sync is already running"),
+            title: started ? gt`Background sync started` : gt`Background sync is already running`,
           }),
         );
     } else if (!isAtomCommandInterrupted(result)) {
@@ -60,7 +58,7 @@ export function BotSyncButton({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not start background sync"),
+          title: gt`Could not start background sync`,
           description: error instanceof Error ? error.message : undefined,
         }),
       );

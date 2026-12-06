@@ -56,7 +56,7 @@ export function PullRequestMarkdownFilePreviewButton({
       <Button
         size="xs"
         variant="ghost-muted"
-        aria-label={gt("Preview {path}", { path })}
+        aria-label={gt`Preview ${{ path }}`}
         onClick={(event) => {
           event.stopPropagation();
           setOpen(true);

@@ -52,14 +52,14 @@ export function TaskCardReply({
     };
     await sendAnswer()
       .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : gt("Could not send the answer."));
+        setError(cause instanceof Error ? cause.message : gt`Could not send the answer.`);
       })
       .finally(() => setPending(false));
   };
   if (sent)
     return (
       <p role="status" className="text-xs">
-        {gt("You answered · {answer}", { answer: sent })}
+        {gt`You answered · ${{ answer: sent }}`}
       </p>
     );
   return (
@@ -88,9 +88,9 @@ export function TaskCardReply({
         )}
         <div className="flex gap-2">
           <Input
-            aria-label={gt("Answer to {question}", { question })}
+            aria-label={gt`Answer to ${{ question }}`}
             value={draft}
-            placeholder={gt("Your answer…")}
+            placeholder={gt`Your answer…`}
             onChange={(event) => setDraft(event.target.value)}
           />
           <Button type="submit" size="sm" variant="outline" disabled={!draft.trim()}>

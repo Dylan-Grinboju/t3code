@@ -77,9 +77,9 @@ export function BotStatus({ status }: { status: ReturnType<typeof botStatus> | n
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
       <span className="truncate">
         {status === null
-          ? gt("Loading")
+          ? gt`Loading`
           : status.needsYou
-            ? gt("Needs you · {status}", { status: messages(status.label) })
+            ? gt`Needs you · ${{ status: messages(status.label) }}`
             : messages(status.label)}
       </span>
     </span>

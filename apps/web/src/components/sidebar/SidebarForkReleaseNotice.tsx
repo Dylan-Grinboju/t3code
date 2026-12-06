@@ -23,9 +23,9 @@ export function SidebarForkReleaseNotice() {
   const label =
     action.kind === "install" && !busy
       ? snapshot.local?.message
-        ? gt("{actionLabel} and restart (last try failed; you have {tag})", { actionLabel, tag })
-        : gt("{actionLabel} and restart (you have {tag})", { actionLabel, tag })
-      : gt("{actionLabel} (you have {tag})", { actionLabel, tag });
+        ? gt`${{ actionLabel }} and restart (last try failed; you have ${{ tag }})`
+        : gt`${{ actionLabel }} and restart (you have ${{ tag }})`
+      : gt`${{ actionLabel }} (you have ${{ tag }})`;
   const Icon = busy
     ? HourglassIcon
     : action.kind === "install"

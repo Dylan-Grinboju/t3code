@@ -36,15 +36,15 @@ export function MainThreadCloseButton(props: { readonly threadRef: ScopedThreadR
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button variant="ghost" size="icon-xs" aria-label={gt("Close main chat")} onClick={close}>
+          <Button variant="ghost" size="icon-xs" aria-label={gt`Close main chat`} onClick={close}>
             <XIcon />
           </Button>
         }
       />
       <TooltipPopup side="bottom">
         {next
-          ? gt("Close this chat. {title} takes its place.", { title: next.title })
-          : gt("Close this chat. The next thread tab takes its place.")}
+          ? gt`Close this chat. ${{ title: next.title }} takes its place.`
+          : gt`Close this chat. The next thread tab takes its place.`}
       </TooltipPopup>
     </Tooltip>
   );

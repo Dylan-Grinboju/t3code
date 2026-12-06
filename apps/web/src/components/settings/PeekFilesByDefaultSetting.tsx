@@ -12,15 +12,10 @@ export function PeekFilesByDefaultSetting() {
   return (
     <SettingsRow
       {...setting}
-      description={gt(
-        "Click a file reference to peek. Shift-click opens the file in the panel. Off by default.",
-      )}
+      description={gt`Click a file reference to peek. Shift-click opens the file in the panel. Off by default.`}
       resetAction={
         enabled && (
-          <SettingResetButton
-            ariaLabel={gt("Reset to default")}
-            onClick={() => setEnabled(false)}
-          />
+          <SettingResetButton ariaLabel={gt`Reset to default`} onClick={() => setEnabled(false)} />
         )
       }
       control={<Switch aria-label={setting.title} checked={enabled} onCheckedChange={setEnabled} />}

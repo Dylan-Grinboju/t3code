@@ -40,10 +40,7 @@ function FilePeek({ target }: { target: Extract<ReferencePeekTarget, { kind: "fi
     <div className="min-h-0 overflow-auto pb-4">
       {start > 0 || lines.length > start + visible.length || file.data.truncated ? (
         <p className="px-6 pb-3 text-xs text-muted-foreground">
-          {gt("Showing lines {first}–{last}. Open in panel for the full file.", {
-            first: start + 1,
-            last: start + visible.length,
-          })}
+          {gt`Showing lines ${{ first: start + 1 }}–${{ last: start + visible.length }}. Open in panel for the full file.`}
         </p>
       ) : null}
       <pre className="text-xs leading-6">
@@ -78,7 +75,7 @@ function ThreadPeek({ target }: { target: Extract<ReferencePeekTarget, { kind: "
   if (state.status === "deleted" || Option.isSome(state.error))
     return (
       <p role="alert" className="p-6 text-sm">
-        {Option.getOrNull(state.error) ?? gt("This thread is no longer available.")}
+        {Option.getOrNull(state.error) ?? gt`This thread is no longer available.`}
       </p>
     );
   if (!thread)
@@ -109,9 +106,9 @@ function ThreadPeek({ target }: { target: Extract<ReferencePeekTarget, { kind: "
           <p className="mb-1 text-xs font-medium text-muted-foreground">
             {message.type === "user_message"
               ? message.senderThreadId
-                ? gt("Agent message")
-                : gt("You")
-              : gt("Assistant")}
+                ? gt`Agent message`
+                : gt`You`
+              : gt`Assistant`}
           </p>
           <ChatMarkdown
             text={message.text}

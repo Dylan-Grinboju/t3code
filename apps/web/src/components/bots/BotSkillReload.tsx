@@ -75,9 +75,7 @@ export function BotSkillReload({
     <Button
       variant="outline"
       size="micro"
-      title={gt(
-        "Skill changed since your last message. Start a fresh session with your next message.",
-      )}
+      title={gt`Skill changed since your last message. Start a fresh session with your next message.`}
       onClick={() => armFreshSession(key)}
     >
       <T>Skill changed · Reload</T>

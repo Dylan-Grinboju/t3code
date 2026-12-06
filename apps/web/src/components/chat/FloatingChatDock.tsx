@@ -59,10 +59,8 @@ export function FloatingChatDragHandle() {
   return (
     <button
       type="button"
-      aria-label={gt("Move floating chat")}
-      aria-description={gt(
-        "Drag to a screen edge. Arrow keys move along the edge; Alt+arrow changes edges.",
-      )}
+      aria-label={gt`Move floating chat`}
+      aria-description={gt`Drag to a screen edge. Arrow keys move along the edge; Alt+arrow changes edges.`}
       className="flex size-7 shrink-0 touch-none cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
       {...handlers}
     >
@@ -315,7 +313,7 @@ export function FloatingChatDock({
               <div
                 key={side}
                 role="separator"
-                aria-label={gt("Resize floating chat")}
+                aria-label={gt`Resize floating chat`}
                 aria-orientation="vertical"
                 aria-valuemin={Math.min(FLOATING_CHAT_MIN_WIDTH, bounds.width)}
                 aria-valuemax={Math.min(
@@ -358,7 +356,7 @@ export function FloatingChatDock({
           <Button
             variant="glass"
             size="icon-xl"
-            aria-label={gt("Show chat: {title}", { title })}
+            aria-label={gt`Show chat: ${{ title }}`}
             onClick={() => {
               if (restorePlacement) {
                 commit(restorePlacement);

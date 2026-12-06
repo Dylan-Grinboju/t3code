@@ -145,7 +145,7 @@ function refreshLocal() {
     if (local.status === "downloaded" && local.message && local.tag !== FORK_RELEASE_TAG) {
       toastManager.add({
         type: "error",
-        title: m(msg("Installing {tag} failed", { tag: local.tag })),
+        title: m(msg`Installing ${{ tag: local.tag }} failed`),
         description: local.message,
       });
     }
@@ -290,14 +290,14 @@ export function forkUpdateActionLabel(
     case "check":
       return action.busy ? resolve(msg("Checking…")) : resolve(msg("Check now"));
     case "open":
-      return resolve(msg("Download {tag}", { tag: action.release.tag }));
+      return resolve(msg`Download ${{ tag: action.release.tag }}`);
     case "download":
       return action.busy
-        ? resolve(msg("Downloading {tag}…", { tag: action.release.tag }))
-        : resolve(msg("Download {tag}", { tag: action.release.tag }));
+        ? resolve(msg`Downloading ${{ tag: action.release.tag }}…`)
+        : resolve(msg`Download ${{ tag: action.release.tag }}`);
     case "install":
       return action.busy
         ? resolve(msg("Restarting…"))
-        : resolve(msg("Install {tag}", { tag: action.tag }));
+        : resolve(msg`Install ${{ tag: action.tag }}`);
   }
 }

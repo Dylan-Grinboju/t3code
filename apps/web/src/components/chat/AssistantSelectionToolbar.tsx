@@ -210,7 +210,7 @@ export function AssistantSelectionToolbar({
     <div
       ref={toolbarRef}
       role="group"
-      aria-label={gt("Selected text actions")}
+      aria-label={gt`Selected text actions`}
       className="fixed z-50 flex max-w-[calc(100vw-1rem)] gap-1"
       style={{ left: selection.position.x, top: selection.position.y }}
       onPointerDown={(event) => event.preventDefault()}
@@ -227,27 +227,25 @@ export function AssistantSelectionToolbar({
         size="xs"
         variant="glass"
         disabled={tooLong}
-        aria-label={
-          tooLong ? gt("Selection is too long to cite") : gt("Cite selection in composer")
-        }
+        aria-label={tooLong ? gt`Selection is too long to cite` : gt`Cite selection in composer`}
         onClick={cite}
       >
         <QuoteIcon aria-hidden="true" className="size-3.5" />
         {tooLong
-          ? gt("Shorten selection")
-          : gt("Cite", { $context: "verb, button that quotes the selected text" })}
+          ? gt`Shorten selection`
+          : gt({ context: "verb, button that quotes the selected text" })`Cite`}
       </Button>
       <Button
         type="button"
         size="xs"
         variant="glass"
         disabled={tooLong}
-        aria-label={gt("Pin selection to shelf")}
+        aria-label={gt`Pin selection to shelf`}
         onClick={() => {
           if (!useThreadShelfStore.getState().pin(selection.citation)) {
             toastManager.add({
               type: "error",
-              title: gt("Could not save the shelf on this device"),
+              title: gt`Could not save the shelf on this device`,
             });
             return;
           }

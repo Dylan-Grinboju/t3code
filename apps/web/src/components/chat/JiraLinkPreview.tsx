@@ -91,7 +91,7 @@ export function JiraLinkPreview({
         <div className="p-3">
           <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
             <Icon
-              aria-label={card?.issueType ?? gt("Jira issue")}
+              aria-label={card?.issueType ?? gt`Jira issue`}
               className="size-3 shrink-0 text-info"
             />
             <span className="shrink-0">{issue.label}</span>
@@ -118,7 +118,7 @@ export function JiraLinkPreview({
                 >
                   {card.assignee?.trim().charAt(0) || <UserRoundIcon className="size-3" />}
                 </span>
-                <span className="truncate">{card.assignee ?? gt("Unassigned")}</span>
+                <span className="truncate">{card.assignee ?? gt`Unassigned`}</span>
                 <span aria-hidden>·</span>
                 <span className="shrink-0">
                   updated <RelativeTime timestamp={card.updatedAt} />
@@ -127,7 +127,7 @@ export function JiraLinkPreview({
             </>
           ) : (
             <p className="mt-1 break-all text-xs text-muted-foreground">
-              {preview.isSuccess || preview.error ? href : gt("Loading issue…")}
+              {preview.isSuccess || preview.error ? href : gt`Loading issue…`}
             </p>
           )}
         </div>

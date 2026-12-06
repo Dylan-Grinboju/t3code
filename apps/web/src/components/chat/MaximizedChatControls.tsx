@@ -14,7 +14,7 @@ function MinimizeFloatingChatButton(props: { onMinimize: () => void }) {
     <Button
       size="icon-xs"
       variant="ghost"
-      aria-label={gt("Minimize chat")}
+      aria-label={gt`Minimize chat`}
       onClick={(event) => {
         event.stopPropagation();
         props.onMinimize();
@@ -52,7 +52,7 @@ export function FloatingChatHeader(props: {
       <button
         type="button"
         className="min-w-0 flex-1 cursor-pointer truncate rounded-sm text-left font-medium text-foreground text-xs focus-visible:outline-2 focus-visible:outline-ring"
-        aria-label={props.expanded ? gt("Collapse conversation") : gt("Expand conversation")}
+        aria-label={props.expanded ? gt`Collapse conversation` : gt`Expand conversation`}
         aria-expanded={props.expanded}
         onClick={(event) => {
           event.stopPropagation();

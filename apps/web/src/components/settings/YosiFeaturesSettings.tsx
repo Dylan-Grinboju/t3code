@@ -13,9 +13,7 @@ export function YosiFeaturesSettings() {
   return (
     <SettingsRow
       {...setting("yosi-features")}
-      description={gt(
-        "Turns on all of these together. Off by default, as upstream; turning it off keeps your groups and order for when you turn it back on.",
-      )}
+      description={gt`Turns on all of these together. Off by default, as upstream; turning it off keeps your groups and order for when you turn it back on.`}
       status={
         <ul className="max-w-2xl list-disc space-y-0.5 pl-4">
           {YOSI_FEATURES.map((feature) => (
@@ -29,7 +27,7 @@ export function YosiFeaturesSettings() {
       resetAction={
         enabled ? (
           <SettingResetButton
-            ariaLabel={gt("Reset Yosi features to default")}
+            ariaLabel={gt`Reset Yosi features to default`}
             onClick={() => setEnabled(false)}
           />
         ) : null
@@ -38,7 +36,7 @@ export function YosiFeaturesSettings() {
         <Switch
           checked={enabled}
           onCheckedChange={(checked) => setEnabled(Boolean(checked))}
-          aria-label={gt("Yosi features")}
+          aria-label={gt`Yosi features`}
         />
       }
     />

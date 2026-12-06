@@ -81,8 +81,8 @@ function paceText(row: SidebarUsageRow, resolve: MessageResolver) {
   if (delta === undefined) return null;
   if (Math.abs(delta) < ON_PACE_POINTS) return resolve(msg("On pace"));
   return delta > 0
-    ? resolve(msg("{percent}% faster than the window", { percent: delta }))
-    : resolve(msg("{percent}% slower than the window", { percent: -delta }));
+    ? resolve(msg`${{ percent: delta }}% faster than the window`)
+    : resolve(msg`${{ percent: -delta }}% slower than the window`);
 }
 
 function projectionText(row: SidebarUsageRow, now: number, resolve: MessageResolver) {
@@ -92,19 +92,14 @@ function projectionText(row: SidebarUsageRow, now: number, resolve: MessageResol
     return projection.runsOutBeforeResetMs <= 60_000
       ? resolve(msg("At this rate it runs out right at the reset."))
       : resolve(
-          msg("At this rate it runs out {duration} before the reset.", {
-            duration: formatDuration(projection.runsOutBeforeResetMs, resolve),
-          }),
+          msg`At this rate it runs out ${{ duration: formatDuration(projection.runsOutBeforeResetMs, resolve) }} before the reset.`,
         );
   }
   const percent = projection.leftAtReset;
   return row.resetsAt === null
-    ? resolve(msg("At this rate {percent}% is left when it resets.", { percent }))
+    ? resolve(msg`At this rate ${{ percent }}% is left when it resets.`)
     : resolve(
-        msg("At this rate {percent}% is left when it resets in {duration}.", {
-          percent,
-          duration: formatDuration(row.resetsAt - now, resolve),
-        }),
+        msg`At this rate ${{ percent }}% is left when it resets in ${{ duration: formatDuration(row.resetsAt - now, resolve) }}.`,
       );
 }
 

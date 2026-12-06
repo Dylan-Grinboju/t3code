@@ -24,7 +24,7 @@ export function BotIconColorPicker({
       <div className="text-xs font-medium">
         <T>Bot icon</T>
       </div>
-      <div className="flex flex-wrap gap-1" role="group" aria-label={gt("Bot icon")}>
+      <div className="flex flex-wrap gap-1" role="group" aria-label={gt`Bot icon`}>
         {[undefined, ...BotGlyph.literals].map((value) => {
           const Icon = value ? botGlyphs[value] : BotIcon;
           const label = value ?? "robot";
@@ -49,11 +49,7 @@ export function BotIconColorPicker({
       </div>
       <div className="flex items-center gap-3">
         <BotAvatar glyph={glyph} color={color} />
-        <div
-          className="flex max-w-64 flex-wrap gap-1"
-          role="group"
-          aria-label={gt("Bot icon color")}
-        >
+        <div className="flex max-w-64 flex-wrap gap-1" role="group" aria-label={gt`Bot icon color`}>
           {PROJECT_ICON_COLORS.map((option) => (
             <button
               key={option.value}

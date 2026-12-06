@@ -25,19 +25,17 @@ export function SidebarDisplaySettings() {
   const pullRequestsSetting = setting("hide-sidebar-pull-requests");
   const issuesSetting = setting("hide-sidebar-issues");
   const toolbarSetting = setting("hide-sidebar-toolbar");
-  const iconVisibilityDescription = gt("The icon is shown by default when supported.");
+  const iconVisibilityDescription = gt`The icon is shown by default when supported.`;
 
   return (
     <>
       <SettingsRow
         {...setting("sidebar-display-mode")}
-        description={gt(
-          "Choose what the thread sidebar shows when it is not open: nothing, or a strip of thread status icons.",
-        )}
+        description={gt`Choose what the thread sidebar shows when it is not open: nothing, or a strip of thread status icons.`}
         resetAction={
           displayMode !== "expanded" ? (
             <SettingResetButton
-              ariaLabel={gt("Reset sidebar to default")}
+              ariaLabel={gt`Reset sidebar to default`}
               onClick={() => setDisplayMode("expanded")}
             />
           ) : null
@@ -51,7 +49,7 @@ export function SidebarDisplaySettings() {
                   setDisplayMode(mode);
               }}
             >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt("Sidebar")}>
+              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Sidebar`}>
                 <SelectValue>{SIDEBAR_MODE_LABELS[displayMode]}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -71,13 +69,11 @@ export function SidebarDisplaySettings() {
       />
       <SettingsRow
         {...setting("sidebar-hover-reveal")}
-        description={gt(
-          "Show the sidebar over the chat while the pointer is at the left edge of the window.",
-        )}
+        description={gt`Show the sidebar over the chat while the pointer is at the left edge of the window.`}
         resetAction={
           hoverEnabled ? (
             <SettingResetButton
-              ariaLabel={gt("Reset hover reveal to default")}
+              ariaLabel={gt`Reset hover reveal to default`}
               onClick={() => setHoverEnabled(false)}
             />
           ) : null
@@ -86,19 +82,17 @@ export function SidebarDisplaySettings() {
           <Switch
             checked={hoverEnabled}
             onCheckedChange={(checked) => setHoverEnabled(Boolean(checked))}
-            aria-label={gt("Reveal sidebar on left-edge hover")}
+            aria-label={gt`Reveal sidebar on left-edge hover`}
           />
         }
       />
       <SettingsRow
         {...toolbarSetting}
-        description={gt(
-          "The toolbar is shown by default. Hide it to move Search and the project filter to the top of the sidebar.",
-        )}
+        description={gt`The toolbar is shown by default. Hide it to move Search and the project filter to the top of the sidebar.`}
         resetAction={
           hideToolbar ? (
             <SettingResetButton
-              ariaLabel={gt("Reset sidebar toolbar to default")}
+              ariaLabel={gt`Reset sidebar toolbar to default`}
               onClick={() => setHideToolbar(false)}
             />
           ) : null
@@ -117,7 +111,7 @@ export function SidebarDisplaySettings() {
         resetAction={
           hidePullRequests ? (
             <SettingResetButton
-              ariaLabel={gt("Reset Pull requests sidebar icon to default")}
+              ariaLabel={gt`Reset Pull requests sidebar icon to default`}
               onClick={() => setHidePullRequests(false)}
             />
           ) : null
@@ -136,7 +130,7 @@ export function SidebarDisplaySettings() {
         resetAction={
           hideIssues ? (
             <SettingResetButton
-              ariaLabel={gt("Reset Issues sidebar icon to default")}
+              ariaLabel={gt`Reset Issues sidebar icon to default`}
               onClick={() => setHideIssues(false)}
             />
           ) : null
@@ -151,13 +145,11 @@ export function SidebarDisplaySettings() {
       />
       <SettingsRow
         {...setting("sidebar-usage-bars")}
-        description={gt(
-          "Fill the sidebar usage bars with the share of each limit left, or the share used.",
-        )}
+        description={gt`Fill the sidebar usage bars with the share of each limit left, or the share used.`}
         resetAction={
           usageBarsMeasure !== "remaining" ? (
             <SettingResetButton
-              ariaLabel={gt("Reset usage bars to default")}
+              ariaLabel={gt`Reset usage bars to default`}
               onClick={() => setUsageBarsMeasure("remaining")}
             />
           ) : null
@@ -170,10 +162,8 @@ export function SidebarDisplaySettings() {
                 if (measure === "remaining" || measure === "used") setUsageBarsMeasure(measure);
               }}
             >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt("Usage bars")}>
-                <SelectValue>
-                  {usageBarsMeasure === "used" ? gt("Used") : gt("Remaining")}
-                </SelectValue>
+              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Usage bars`}>
+                <SelectValue>{usageBarsMeasure === "used" ? gt`Used` : gt`Remaining`}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="remaining">

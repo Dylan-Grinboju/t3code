@@ -109,24 +109,18 @@ export function BotSettingsDialog({
         input: { threadId: threadRef.threadId, bot: value },
       });
       if (result._tag === "Failure")
-        return gt("Could not save bot settings. Reopen settings and try again.");
+        return gt`Could not save bot settings. Reopen settings and try again.`;
     }
     const command = draftSyncCommand?.trim();
     if (!value || command === undefined || command === syncCommand) return null;
     if (!supportsSync)
       return botChanged
-        ? gt(
-            "Bot settings saved. Reconnect to the bot’s environment and save the sync command again.",
-          )
-        : gt("Reconnect to the bot’s environment and save the sync command again.");
+        ? gt`Bot settings saved. Reconnect to the bot’s environment and save the sync command again.`
+        : gt`Reconnect to the bot’s environment and save the sync command again.`;
     if (!readEnvironmentScope(threadRef.environmentId, AuthSettingsWriteScope)) {
       return botChanged
-        ? gt(
-            "Bot settings saved. Use a connection with permission to edit environment settings to save the sync command.",
-          )
-        : gt(
-            "Use a connection with permission to edit environment settings to save the sync command.",
-          );
+        ? gt`Bot settings saved. Use a connection with permission to edit environment settings to save the sync command.`
+        : gt`Use a connection with permission to edit environment settings to save the sync command.`;
     }
     const result = await updateSettings({
       environmentId: threadRef.environmentId,
@@ -134,14 +128,14 @@ export function BotSettingsDialog({
     });
     return result._tag === "Failure"
       ? botChanged
-        ? gt("Bot settings saved. Could not save the sync command. Click Save bot to retry.")
-        : gt("Could not save the sync command. Click Save bot to retry.")
+        ? gt`Bot settings saved. Could not save the sync command. Click Save bot to retry.`
+        : gt`Could not save the sync command. Click Save bot to retry.`
       : null;
   };
   const save = async (value: ThreadBot | null, reload = false) => {
     setSaving(true);
     setError(null);
-    const message = await persistSettings(value).catch(() => gt("Reopen settings and try again."));
+    const message = await persistSettings(value).catch(() => gt`Reopen settings and try again.`);
     setSaving(false);
     if (message) setError(message);
     else {
@@ -169,25 +163,19 @@ export function BotSettingsDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {confirmingDisable
-              ? gt("Disable bot?")
-              : bot
-                ? gt("Bot settings")
-                : gt("Make this a bot")}
+            {confirmingDisable ? gt`Disable bot?` : bot ? gt`Bot settings` : gt`Make this a bot`}
           </DialogTitle>
           <DialogDescription>
             {confirmingDisable
-              ? gt(
-                  "This removes the bot settings and returns this chat to the normal thread list. Conversation history and work files are kept. Existing automations continue until you disable them in Automations. A saved sync command becomes available again if you re-enable the bot.",
-                )
-              : gt("Keep a standing objective and work state across conversations.")}
+              ? gt`This removes the bot settings and returns this chat to the normal thread list. Conversation history and work files are kept. Existing automations continue until you disable them in Automations. A saved sync command becomes available again if you re-enable the bot.`
+              : gt`Keep a standing objective and work state across conversations.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel hidden={confirmingDisable}>
           {bot && (
             <div className="mb-5 flex flex-wrap items-center gap-3 border-b pb-4">
               <ToggleGroup
-                aria-label={gt("Conversation detail")}
+                aria-label={gt`Conversation detail`}
                 value={[activity ? "activity" : "quiet"]}
                 onValueChange={(value) => {
                   if (value.length) setView({ activity: value[0] === "activity", history });
@@ -201,7 +189,7 @@ export function BotSettingsDialog({
                 </Toggle>
               </ToggleGroup>
               <ToggleGroup
-                aria-label={gt("Conversation history")}
+                aria-label={gt`Conversation history`}
                 disabled={activity}
                 value={[history ? "history" : "recent"]}
                 onValueChange={(value) => {
@@ -219,7 +207,7 @@ export function BotSettingsDialog({
           )}
 
           <form
-            aria-label={gt("Bot settings")}
+            aria-label={gt`Bot settings`}
             aria-busy={saving}
             className="grid gap-4"
             onSubmit={(event) => {
@@ -274,9 +262,7 @@ export function BotSettingsDialog({
                   />
                   {sharedPath && (
                     <span className="text-xs text-muted-foreground">
-                      {gt("Also used by {title}. Save to share this work state.", {
-                        title: sharedPath.title,
-                      })}
+                      {gt`Also used by ${{ title: sharedPath.title }}. Save to share this work state.`}
                     </span>
                   )}
                 </label>
@@ -297,16 +283,12 @@ export function BotSettingsDialog({
                     spellCheck={false}
                     autoCapitalize="none"
                     autoComplete="off"
-                    placeholder={gt("Enter a shell command")}
+                    placeholder={gt`Enter a shell command`}
                   />
                   <p id="bot-sync-command-hint" className="text-xs text-muted-foreground">
                     {canEditSync
-                      ? gt(
-                          "Sync now runs this command in the bot’s project. Clear it to remove the link.",
-                        )
-                      : gt(
-                          "Editing this command requires permission to change environment settings.",
-                        )}
+                      ? gt`Sync now runs this command in the bot’s project. Clear it to remove the link.`
+                      : gt`Editing this command requires permission to change environment settings.`}
                   </p>
                 </div>
               )}
@@ -337,7 +319,7 @@ export function BotSettingsDialog({
               )}
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                 <Button type="submit" disabled={saving}>
-                  {saving ? gt("Saving…") : gt("Save bot")}
+                  {saving ? gt`Saving…` : gt`Save bot`}
                 </Button>
                 {bot &&
                   freshSessions &&

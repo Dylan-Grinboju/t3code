@@ -229,26 +229,20 @@ function describeAction(
   switch (action.kind) {
     case "install":
       if (action.busy)
-        return resolve(msg("Installing {tag}. T3 Code will restart.", { tag: action.tag }));
+        return resolve(msg`Installing ${{ tag: action.tag }}. T3 Code will restart.`);
       if (installFailure)
         return resolve(
-          msg("The last install of {tag} failed. {installFailure}", {
-            tag: action.tag,
-            installFailure,
-          }),
+          msg`The last install of ${{ tag: action.tag }} failed. ${{ installFailure }}`,
         );
       return resolve(
-        msg(
-          "{tag} is downloaded. Install it to restart into it. The download is removed after 24 hours.",
-          { tag: action.tag },
-        ),
+        msg`${{ tag: action.tag }} is downloaded. Install it to restart into it. The download is removed after 24 hours.`,
       );
     case "download":
       return action.busy
-        ? resolve(msg("Downloading {tag}…", { tag: action.release.tag }))
-        : resolve(msg("{tag} is available.", { tag: action.release.tag }));
+        ? resolve(msg`Downloading ${{ tag: action.release.tag }}…`)
+        : resolve(msg`${{ tag: action.release.tag }} is available.`);
     case "open":
-      return resolve(msg("{tag} is available.", { tag: action.release.tag }));
+      return resolve(msg`${{ tag: action.release.tag }} is available.`);
     case "check":
       if (action.busy) return resolve(msg("Checking for a newer release…"));
       return checkFailed
@@ -267,13 +261,11 @@ function SlackLinkTrustSetting() {
   return (
     <SettingsRow
       {...setting("browser-trust-slack-links")}
-      description={gt(
-        "Allow pages in the built-in browser to open the Slack app without asking each time.",
-      )}
+      description={gt`Allow pages in the built-in browser to open the Slack app without asking each time.`}
       resetAction={
         !disabled && trustSlackLinks ? (
           <SettingResetButton
-            ariaLabel={gt("Reset Slack link trust to default")}
+            ariaLabel={gt`Reset Slack link trust to default`}
             onClick={() => updateSettings({ browserTrustSlackLinks: false })}
           />
         ) : null
@@ -285,7 +277,7 @@ function SlackLinkTrustSetting() {
           onCheckedChange={(checked) =>
             updateSettings({ browserTrustSlackLinks: Boolean(checked) })
           }
-          aria-label={gt("Always trust Slack links")}
+          aria-label={gt`Always trust Slack links`}
         />
       }
     />
@@ -300,13 +292,11 @@ function TypeToCiteSetting() {
   return (
     <SettingsRow
       {...setting("fork-type-to-cite")}
-      description={gt(
-        "Typing while text in a response is selected cites it and starts its comment, as if you pressed Cite. Off by default, as upstream.",
-      )}
+      description={gt`Typing while text in a response is selected cites it and starts its comment, as if you pressed Cite. Off by default, as upstream.`}
       resetAction={
         typeToCite ? (
           <SettingResetButton
-            ariaLabel={gt("Reset type to cite to default")}
+            ariaLabel={gt`Reset type to cite to default`}
             onClick={() => setTypeToCite(false)}
           />
         ) : null
@@ -315,7 +305,7 @@ function TypeToCiteSetting() {
         <Switch
           checked={typeToCite}
           onCheckedChange={(checked) => setTypeToCite(Boolean(checked))}
-          aria-label={gt("Type to cite")}
+          aria-label={gt`Type to cite`}
         />
       }
     />
@@ -331,7 +321,7 @@ export function ForkSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="fork-release" title={gt("Release")}>
+      <SettingsSection id="fork-release" title={gt`Release`}>
         <SettingsRow
           {...setting("fork-version")}
           title={
@@ -365,8 +355,8 @@ export function ForkSettingsPanel() {
         />
         <SettingsRow
           {...setting("fork-repository")}
-          title={gt("Repository")}
-          description={gt("Dylan-Grinboju/t3code on GitHub: source, issues and releases.")}
+          title={gt`Repository`}
+          description={gt`Dylan-Grinboju/t3code on GitHub: source, issues and releases.`}
           control={
             <Button
               size="sm"
@@ -378,32 +368,32 @@ export function ForkSettingsPanel() {
           }
         />
       </SettingsSection>
-      <SettingsSection id="fork-sidebar" title={gt("Sidebar")}>
+      <SettingsSection id="fork-sidebar" title={gt`Sidebar`}>
         <SidebarDisplaySettings />
       </SettingsSection>
-      <SettingsSection id="fork-panel-tabs" title={gt("Panel tabs")}>
+      <SettingsSection id="fork-panel-tabs" title={gt`Panel tabs`}>
         <PanelTabSettings />
       </SettingsSection>
-      <SettingsSection id="fork-chat" title={gt("Chat")}>
+      <SettingsSection id="fork-chat" title={gt`Chat`}>
         <TypeToCiteSetting />
         <PeekFilesByDefaultSetting />
       </SettingsSection>
-      <SettingsSection id="fork-browser" title={gt("Browser")}>
+      <SettingsSection id="fork-browser" title={gt`Browser`}>
         <SettingsUnavailableGroup
-          message={!isElectron ? gt("Only available in the desktop app.") : undefined}
+          message={!isElectron ? gt`Only available in the desktop app.` : undefined}
         >
           <SlackLinkTrustSetting />
         </SettingsUnavailableGroup>
       </SettingsSection>
-      <SettingsSection id="fork-new-thread-machines" title={gt("New thread picker")}>
+      <SettingsSection id="fork-new-thread-machines" title={gt`New thread picker`}>
         <NewThreadMachineSettings />
       </SettingsSection>
-      <SettingsSection id="fork-yosi-features" title={gt("Yosi features")}>
+      <SettingsSection id="fork-yosi-features" title={gt`Yosi features`}>
         <YosiFeaturesSettings />
         <YosiSendToGroupSetting />
       </SettingsSection>
-      <SettingsSection id="fork-features" title={gt("About the fork")} hideTitle>
-        <AdvancedSettings label={gt("About the fork")} targetIds={[]}>
+      <SettingsSection id="fork-features" title={gt`About the fork`} hideTitle>
+        <AdvancedSettings label={gt`About the fork`} targetIds={[]}>
           {FORK_FEATURES.map((feature) => (
             <SettingsRow
               key={feature.title}
