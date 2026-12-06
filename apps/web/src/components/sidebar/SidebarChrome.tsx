@@ -14,7 +14,6 @@ import {
   type HistoryDirection,
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
-import { useHideSidebarIssues, useHideSidebarPullRequests } from "../../lib/forkSidebarIcons";
 import { useHideSidebarToolbar } from "../../lib/forkSidebarToolbar";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
@@ -247,8 +246,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
-  const [hidePullRequests] = useHideSidebarPullRequests();
-  const [hideIssues] = useHideSidebarIssues();
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -304,14 +301,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Settings`}
             onClick={handleSettingsClick}
           />
-          {pullRequestsSupported && !hidePullRequests && !hiddenEntries.includes("pullRequests") ? (
+          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}
               label={gt`Pull requests`}
               onClick={handlePullRequestsClick}
             />
           ) : null}
-          {issuesSupported && !hideIssues && !hiddenEntries.includes("issues") ? (
+          {issuesSupported && !hiddenEntries.includes("issues") ? (
             <SidebarUtilityItem
               icon={<IssueGlyph.issue />}
               label={gt({ context: "sidebar link to the list of issues" })`Issues`}

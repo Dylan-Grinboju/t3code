@@ -431,18 +431,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["sidebar search filter projects header navigation bots compact"],
   },
   {
-    id: "hide-sidebar-pull-requests",
-    title: msg("Hide Pull requests sidebar icon"),
-    to: "/settings/fork",
-    searchTerms: ["sidebar footer shortcut button pr"],
-  },
-  {
-    id: "hide-sidebar-issues",
-    title: msg("Hide Issues sidebar icon"),
-    to: "/settings/fork",
-    searchTerms: ["sidebar footer shortcut button issues"],
-  },
-  {
     id: "sidebar-usage-bars",
     title: msg("Usage bars"),
     to: "/settings/fork",

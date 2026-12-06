@@ -1,5 +1,4 @@
 import { T, useGT } from "gt-react";
-import { useHideSidebarIssues, useHideSidebarPullRequests } from "../../lib/forkSidebarIcons";
 import { useHideSidebarToolbar } from "../../lib/forkSidebarToolbar";
 import { useUsageBarsMeasure } from "../sidebar/SidebarUsageBars";
 import { useSidebar } from "../ui/sidebar";
@@ -20,12 +19,7 @@ export function SidebarDisplaySettings() {
   const { displayMode, setDisplayMode, hoverEnabled, setHoverEnabled } = useSidebar();
   const [usageBarsMeasure, setUsageBarsMeasure] = useUsageBarsMeasure();
   const [hideToolbar, setHideToolbar] = useHideSidebarToolbar();
-  const [hidePullRequests, setHidePullRequests] = useHideSidebarPullRequests();
-  const [hideIssues, setHideIssues] = useHideSidebarIssues();
-  const pullRequestsSetting = setting("hide-sidebar-pull-requests");
-  const issuesSetting = setting("hide-sidebar-issues");
   const toolbarSetting = setting("hide-sidebar-toolbar");
-  const iconVisibilityDescription = gt`The icon is shown by default when supported.`;
 
   return (
     <>
@@ -102,44 +96,6 @@ export function SidebarDisplaySettings() {
             checked={hideToolbar}
             onCheckedChange={setHideToolbar}
             aria-label={toolbarSetting.title}
-          />
-        }
-      />
-      <SettingsRow
-        {...pullRequestsSetting}
-        description={iconVisibilityDescription}
-        resetAction={
-          hidePullRequests ? (
-            <SettingResetButton
-              ariaLabel={gt`Reset Pull requests sidebar icon to default`}
-              onClick={() => setHidePullRequests(false)}
-            />
-          ) : null
-        }
-        control={
-          <Switch
-            checked={hidePullRequests}
-            onCheckedChange={setHidePullRequests}
-            aria-label={pullRequestsSetting.title}
-          />
-        }
-      />
-      <SettingsRow
-        {...issuesSetting}
-        description={iconVisibilityDescription}
-        resetAction={
-          hideIssues ? (
-            <SettingResetButton
-              ariaLabel={gt`Reset Issues sidebar icon to default`}
-              onClick={() => setHideIssues(false)}
-            />
-          ) : null
-        }
-        control={
-          <Switch
-            checked={hideIssues}
-            onCheckedChange={setHideIssues}
-            aria-label={issuesSetting.title}
           />
         }
       />

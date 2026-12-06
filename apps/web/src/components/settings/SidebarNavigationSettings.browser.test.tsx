@@ -3,15 +3,14 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
+import { HIDDEN_NAVIGATION_ENTRIES_KEY } from "../../hooks/useHiddenNavigationEntries";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 
-const STORAGE_KEY = "t3code:hidden-navigation-entries:v1";
-
 function withCleanHiddenEntries(): Disposable {
-  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(HIDDEN_NAVIGATION_ENTRIES_KEY);
   return {
     [Symbol.dispose]() {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(HIDDEN_NAVIGATION_ENTRIES_KEY);
     },
   };
 }
