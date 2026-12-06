@@ -1,11 +1,11 @@
 import "~/index.css";
 import { page, userEvent } from "vite-plus/test/browser";
-import { expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { Link } from "@tanstack/react-router";
 
 import { render } from "../../../test/render";
-import { SidebarProvider, SidebarTrigger } from "./sidebar";
+import { Sidebar, SidebarProvider, SidebarTrigger, useSidebar } from "./sidebar";
 
 function DisplaySettingsControls() {
   const { setDisplayMode, setHoverEnabled } = useSidebar();

@@ -15,12 +15,22 @@ import { cn } from "../../lib/utils";
 import { liveShellEnvironmentIdsAtom } from "../../state/shell";
 import { environmentThreadShells } from "../../state/threads";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { resolveSidebarThreadStatus, type SidebarThreadStatus } from "../Sidebar.logic";
+import {
+  resolveThreadListStatus,
+  type ThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import { ScrollArea } from "../ui/scroll-area";
 import { useSidebar } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 const STATUS_INDICATORS = {
+  connecting: { label: msg("Connecting"), icon: CircleDashedIcon, color: "text-info-foreground" },
+  reconnecting: {
+    label: msg("Reconnecting"),
+    icon: CircleDashedIcon,
+    color: "text-info-foreground",
+  },
+  offline: { label: msg("Disconnected"), icon: CircleDotIcon, color: "text-muted-foreground" },
   approval: {
     label: msg("Approval needed"),
     icon: CircleAlertIcon,
@@ -35,7 +45,7 @@ const STATUS_INDICATORS = {
   limited: { label: msg("Usage limit"), icon: CircleAlertIcon, color: "text-warning-foreground" },
   ready: { label: msg("Finished"), icon: CircleCheckIcon, color: "text-success-foreground" },
 } satisfies Record<
-  SidebarThreadStatus,
+  ThreadListStatus,
   { label: string; icon: typeof CircleAlertIcon; color: string }
 >;
 
@@ -49,9 +59,9 @@ function StatusStripThreads() {
     .filter((thread) => thread.archivedAt === null && isListedThreadLineage(thread.lineage))
     .map((thread) => {
       const ref = scopeThreadRef(thread.environmentId, thread.id);
-      const status = resolveSidebarThreadStatus(thread);
+      const status = resolveThreadListStatus(thread);
       const indicator = !liveEnvironments.has(thread.environmentId)
-        ? { label: msg("Disconnected"), icon: CircleDotIcon, color: "text-muted-foreground" }
+        ? STATUS_INDICATORS.offline
         : status === "ready" && thread.latestRun === null
           ? { label: msg("Not started"), icon: CircleDotIcon, color: "text-muted-foreground" }
           : STATUS_INDICATORS[status];

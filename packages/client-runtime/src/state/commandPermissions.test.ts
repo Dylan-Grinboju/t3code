@@ -16,6 +16,7 @@ import {
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
+  ORCHESTRATION_V2_WS_METHODS,
   ThreadId,
   EnvironmentId,
   ScheduledTaskId,

@@ -71,13 +71,15 @@ it.effect(
           assert.equal(command.options.cwd, cwd);
           started.push(command.command);
           yield* Effect.addFinalizer(() => Effect.sync(() => stopped.push(command.command)));
+          const exitCode = Deferred.await(finish).pipe(
+            Effect.as(
+              ChildProcessSpawner.ExitCode(command.command === configured[threadId] ? 0 : 7),
+            ),
+          );
           return ChildProcessSpawner.makeHandle({
             pid: ChildProcessSpawner.ProcessId(1),
-            exitCode: Deferred.await(finish).pipe(
-              Effect.as(
-                ChildProcessSpawner.ExitCode(command.command === configured[threadId] ? 0 : 7),
-              ),
-            ),
+            exitCode,
+            exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
             isRunning: Effect.succeed(true),
             kill: () => Effect.void,
             unref: Effect.succeed(Effect.void),
