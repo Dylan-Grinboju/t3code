@@ -1242,7 +1242,10 @@ describe("V2 environment commands", () => {
               baseBranch: "main",
             },
           },
-        }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+        }).pipe(
+          Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+          Effect.provideService(RpcPermissionGuard, { authorize: () => Effect.void }),
+        );
 
         yield* startThreadTurn({
           commandId: CommandId.make("launch-worktree-fallback"),
@@ -1261,7 +1264,10 @@ describe("V2 environment commands", () => {
               baseBranch: "main",
             },
           },
-        }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+        }).pipe(
+          Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+          Effect.provideService(RpcPermissionGuard, { authorize: () => Effect.void }),
+        );
 
         expect(projectionInputs).toEqual(
           [

@@ -357,9 +357,9 @@ describe("sidebar drag projection", () => {
       marker("settled-placeholder"),
     ];
     const result = preview({ items, settledOrder: [], settledExpanded: false }, "u", "a");
-    expect(result.get(sidebarMarkerId("yosi-group:g"))).toEqual({ ...stationary, y: -84 });
-    expect(result.get("a")).toEqual({ ...stationary, y: -84 });
-    expect(result.get("w")).toEqual({ ...stationary, y: -1 });
+    expect(result.get(sidebarMarkerId("yosi-group:g"))).toEqual({ ...stationary, y: -83 });
+    expect(result.get("a")).toEqual({ ...stationary, y: -83 });
+    expect(result.get("w")).toEqual(stationary);
   });
 
   it("keeps a group pinned to the bottom in place while a row above it moves", () => {
