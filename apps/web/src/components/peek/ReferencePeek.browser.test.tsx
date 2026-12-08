@@ -54,6 +54,7 @@ function FileReference({ source = threadRef }: { source?: typeof threadRef }) {
       label="sample.ts"
       copyMarkdown="sample.ts"
       theme="dark"
+      spoken={false}
       line={2}
       openInEditorMenuLabel="Open in editor"
       onOpenInPanel={(path, line) => useRightPanelStore.getState().openFile(threadRef, path, line)}
