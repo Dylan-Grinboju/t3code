@@ -754,8 +754,11 @@ jobs:
             hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$(ls "$GITHUB_WORKSPACE"/release/*.dmg)"
             trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
             app=$(ls -d "$mount"/*.app)
-            executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
-            "${check[@]}" --executable "$app/Contents/MacOS/$executable"
+            installed="$RUNNER_TEMP/desktop-installed/$(basename "$app")"
+            mkdir -p "$(dirname "$installed")"
+            ditto "$app" "$installed"
+            executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$installed/Contents/Info.plist")
+            "${check[@]}" --executable "$installed/Contents/MacOS/$executable"
           else
             sudo apt-get install -y xvfb
             appimage=$(ls "$GITHUB_WORKSPACE"/release/*.AppImage)
@@ -911,6 +914,26 @@ jobs:
             --app-dir "$(cygpath -w "$PWD/verify/$UNPACKED_DIR")" \
             --arch "${{ inputs.arch }}" --build-version "${{ inputs.version }}" --verbose
 
+      - name: Download Windows installer for smoke test
+        if: inputs.fork_update_check
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: desktop-${{ inputs.platform }}-${{ inputs.arch }}
+          path: verification-installer
+
+      - name: Install Windows x64 package
+        if: inputs.fork_update_check
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installers = @(Get-ChildItem -LiteralPath verification-installer -File -Filter '*.exe')
+          if ($installers.Count -ne 1) { throw "Expected exactly one Windows installer." }
+          $installDir = Join-Path $env:RUNNER_TEMP 't3-installed'
+          $installer = Start-Process -FilePath $installers[0].FullName -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "NSIS installer exited with $($installer.ExitCode)." }
+          if (-not (Test-Path -LiteralPath $installDir -PathType Container)) { throw "Installer did not create $installDir." }
+          "T3_VERIFY_INSTALLED_APP=$installDir" >> $env:GITHUB_ENV
+
       - name: Verify packaged fork updater
         if: inputs.fork_update_check
         shell: bash
@@ -918,7 +941,9 @@ jobs:
           set -euo pipefail
           executable=$(find "verify/$UNPACKED_DIR" -maxdepth 1 -iname '*.exe' -print -quit)
           test -n "$executable"
-          node verify/smoke-desktop-app.ts --executable "$(cygpath -aw "$executable")" \
+          installed="$(cygpath -au "$T3_VERIFY_INSTALLED_APP")/$(basename "$executable")"
+          test -f "$installed"
+          node verify/smoke-desktop-app.ts --executable "$(cygpath -aw "$installed")" \
             --artifacts-dir "$RUNNER_TEMP/desktop-launch-check" --fork-update "$GITHUB_REPOSITORY"
 
       - name: Upload fork updater check output

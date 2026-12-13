@@ -29,7 +29,7 @@ jobs:
     steps:
       - name: Checkout
         env:
-          CHECKOUT_REF: ${{ github.sha }}
+          CHECKOUT_REF: b6f9814cf5d15cf72dcedf3cd6ec5512d8ae279d
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -euo pipefail
@@ -52,6 +52,30 @@ jobs:
           echo "tag=v$version+sidebar.$((last + 1))" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/setup-ci-deps
+
+      - name: Verify the nine upstream-baseline server cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = "v26.14.0"
+          cases=(
+            "launches (agy|codex) with the triage prompt"
+            "returns other providers' usage while Muse home discovery is still pending"
+            "retains Codex reconciliation and partial coverage through persisted restart, append and repair"
+            "checkpoint bulk staging cleans operation-owned packs after (interrupt|timeout|success) and can retry"
+            "runs background Git in its own lane so user commands never queue behind it"
+            "a load that cannot find a helper counts it among the files it imports"
+          )
+          pattern=$(IFS='|'; printf '%s' "${cases[*]}")
+          vp test run \
+            apps/server/src/cli/triage.test.ts \
+            apps/server/src/usage/UsageService.test.ts \
+            apps/server/src/vcs/GitVcsDriver.test.ts \
+            apps/server/src/vcs/GitVcsDriverCore.test.ts \
+            apps/server/src/workflows/WorkflowRuntime.test.ts \
+            -t "$pattern" --reporter=default --reporter=json \
+            --outputFile.json="$RUNNER_TEMP/targeted-server-tests.json"
+          jq -e '.numPassedTests == 9 and .numFailedTests == 0' "$RUNNER_TEMP/targeted-server-tests.json"
 
       - name: Load public connection configuration
         id: public_config
@@ -121,7 +145,7 @@ jobs:
       launch_check: true
       fork_update_check: true
       version: ${{ needs.bundle.outputs.version }}
-      ref: ${{ github.sha }}
+      ref: b6f9814cf5d15cf72dcedf3cd6ec5512d8ae279d
       release_channel: stable
       relay_client_tracing: false
       clerk_publishable_key: ${{ needs.bundle.outputs.clerk_publishable_key }}
@@ -143,57 +167,10 @@ jobs:
       rust_target: x86_64-pc-windows-msvc
       resource_key: win32-x64
       version: ${{ needs.bundle.outputs.version }}
-      ref: ${{ github.sha }}
+      ref: b6f9814cf5d15cf72dcedf3cd6ec5512d8ae279d
       release_channel: stable
       relay_client_tracing: false
       clerk_publishable_key: ${{ needs.bundle.outputs.clerk_publishable_key }}
       clerk_jwt_template: ${{ needs.bundle.outputs.clerk_jwt_template }}
       clerk_cli_oauth_client_id: ${{ needs.bundle.outputs.clerk_cli_oauth_client_id }}
       relay_url: ${{ needs.bundle.outputs.relay_url }}
-
-  publish:
-    needs: [bundle, mac, windows]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.bundle.outputs.version }}
-      RELEASE_TAG: ${{ needs.bundle.outputs.tag }}
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: desktop-*
-          path: release
-          merge-multiple: true
-
-      - name: Validate complete release assets
-        working-directory: release
-        run: |
-          set -euo pipefail
-          test -s "T3-Code-$VERSION-arm64.dmg"
-          test -s "T3-Code-$VERSION-arm64.zip"
-          test -s "T3-Code-$VERSION-x64.exe"
-          test -s latest-mac.yml
-          test -s latest-win-x64.yml
-          mv latest-win-x64.yml latest.yml
-          rm -f builder-debug.yml builder-effective-config.yaml
-          sha256sum ./* > SHA256SUMS
-
-      - name: Publish unsigned installers
-        run: |
-          set -euo pipefail
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite it."
-            exit 1
-          fi
-          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
-          T3 Code $VERSION with the sidebar status strip and left-edge hover reveal (Settings > Appearance), built from $GITHUB_REF_NAME at $GITHUB_SHA.
-
-          Downloads: Mac Apple Silicon (.dmg or .zip) and Windows x64 (.exe, including the WSL runtime). Both builds are unsigned. From this release on, Settings > Fork (or the sidebar update button) downloads and installs newer releases and restarts the app; on Mac it replaces the app in /Applications and clears the quarantine flag. Chat data is stored separately. Checksums are in SHA256SUMS.
-          EOF
-          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft --title "T3 Code $VERSION — Sidebar edition ($RELEASE_TAG)" --notes-file "$RUNNER_TEMP/release-notes.md"
-          gh release upload "$RELEASE_TAG" release/*
-          gh release edit "$RELEASE_TAG" --draft=false --latest
