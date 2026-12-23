@@ -35,6 +35,7 @@ import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
 
 import { ACCESS_HINT_STAKES, GH_PROCESS_CONCURRENCY } from "./GitHubCredentials.ts";
 import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
+import { approveForkPullRequest } from "./forkPullRequest.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubChangeRequestTemplate from "./gitHubChangeRequestTemplate.ts";
@@ -629,6 +630,7 @@ export const make = Effect.gen(function* () {
       readonly cwd: string;
       readonly host?: string | undefined;
       readonly context?: SourceControlProvider.SourceControlProviderContext | undefined;
+      readonly checkout?: Effect.Success<ReturnType<typeof readRemotes>>;
     }) {
       const envRepository = environment.GH_REPO?.trim();
       const hostHint = input.host ?? contextHost(input.context);
@@ -638,7 +640,7 @@ export const make = Effect.gen(function* () {
         if (locator !== null) return locator;
       }
       const { host, locator } = resolveGitHubRepository({
-        ...(yield* readRemotes(input.cwd)),
+        ...(input.checkout ?? (yield* readRemotes(input.cwd))),
         hostHint,
         defaultHost,
       });
@@ -1249,7 +1251,8 @@ export const make = Effect.gen(function* () {
     createsDraftChangeRequests: true,
     createChangeRequest: Effect.fn("GitHubSourceControlProvider.createChangeRequest")(
       function* (input) {
-        const locator = yield* resolveRepository(input);
+        const checkout = yield* readRemotes(input.cwd);
+        const locator = yield* resolveRepository({ ...input, checkout });
         const body = yield* fileSystem
           .readFileString(input.bodyFile)
           .pipe(
@@ -1257,6 +1260,19 @@ export const make = Effect.gen(function* () {
               failure("The pull request description could not be read.", cause),
             ),
           );
+        const approved = yield* approveForkPullRequest(
+          locator,
+          input,
+          body,
+          parseFetchRemotes(checkout.remotes),
+        );
+        if (!approved) {
+          return yield* failure(
+            "Opening a PR from Dylan-Grinboju/t3code to pingdotgg/t3code requires explicit approval. No upstream PR was created.",
+            undefined,
+            "forbidden",
+          );
+        }
         yield* asAccountOf(
           locator,
           rest(

@@ -115,6 +115,12 @@ const FORK_FEATURES = [
     ),
   },
   {
+    title: msg("Upstream pull requests"),
+    description: msg(
+      "When an agent opens a pull request from Dylan-Grinboju/t3code to pingdotgg/t3code through T3 Code, approve it in the chat. If T3 Code can’t ask you, it blocks the request.",
+    ),
+  },
+  {
     title: msg("Thread links"),
     description: msg(
       "Thread details list the GitHub pull requests and Jira issues mentioned in the thread, newest first. The Pull requests section shows the linked PR with its status and actions alongside other PRs mentioned in chat. Each PR appears once. Hide links from the card's right-click menu. Hover a Jira Cloud link in chat or thread details to see its issue card, read with the Jira account connected under Settings > Source control & issues > Issue trackers.",

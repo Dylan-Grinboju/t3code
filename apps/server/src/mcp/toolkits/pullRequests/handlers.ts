@@ -23,6 +23,7 @@ import {
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
+import { ApproveUpstreamPullRequest } from "@t3tools/source-control-github/server/forkPullRequest";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -1412,6 +1413,13 @@ const make = Effect.gen(function* () {
               pushHooks,
             })
             .pipe(
+              Effect.provideService(ApproveUpstreamPullRequest, (request) =>
+                McpClientInput.askApproval({
+                  key: "upstream-pr",
+                  requireInAppApproval: true,
+                  ...request,
+                }).pipe(Effect.map((answer) => answer === "accepted")),
+              ),
               Effect.mapError((error) =>
                 isPushHooksUnapproved(error)
                   ? error

@@ -25562,6 +25562,8 @@
   "1ba9cc8d6be3224e": "Double-click a right panel tab to maximize it, then drag the floating chat by its dots to any edge or drag its sides to resize; position and width are remembered on this device. Click its title to show or fold the conversation, or focus the title and press Enter or Space. Minimize it into a robot at the same edge with the minus button or by shrinking it, and click the robot to restore it; the first tab opens the chat full size.",
   "7ace95e6219c1a93": "Machines in the new thread picker",
   "0b57c516bb3ced23": "Hide a connected machine's projects from New thread in… until you type. In the picker, Ctrl+Tab (or the footer button) steps through one machine at a time.",
+  "7b25a7976d54eddf": "Пул-реквесты в исходный репозиторий",
+  "0b7bfbf649ac1e56": "Когда агент пытается открыть пул-реквест из Dylan-Grinboju/t3code в pingdotgg/t3code через T3 Code, подтвердите действие в чате. Если T3 Code не может запросить подтверждение, запрос блокируется.",
   "c8836ea7721a8f10": "Thread links",
   "2c1a9c59c710afed": "Thread details list the GitHub pull requests and Jira issues mentioned in the thread, newest first. The Pull requests section shows the linked PR with its status and actions alongside other PRs mentioned in chat. Each PR appears once. Hide links from the card's right-click menu. Hover a Jira Cloud link in chat or thread details to see its issue card, read with the Jira account connected under Settings > Source control & issues > Issue trackers.",
   "e293c76318d8c672": "Shelf and Peek",

@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EnvironmentId,
   GitRefName,
+  GitManagerError,
   ProjectId,
   ProviderInstanceId,
   PullRequestOperationError,
@@ -24,6 +25,7 @@ import {
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import { ApproveUpstreamPullRequest } from "@t3tools/source-control-github/server/forkPullRequest";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
 import * as Base64Url from "effect/encoding/Base64Url";
@@ -1493,7 +1495,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       /** A sessionless client: it is asked by the call's answer and calls again with the reply. */
       const asClient = (
         elicitation: boolean,
-        reply?: { readonly action: string; readonly state: string },
+        reply?: { readonly key?: string; readonly action: string; readonly state: string },
       ) => {
         const request = Ref.makeUnsafe<McpSchema.InputRequired | undefined>(undefined);
         const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -1510,7 +1512,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
                 ...(reply === undefined
                   ? {}
                   : {
-                      inputResponses: { "push-hooks": { action: reply.action } },
+                      inputResponses: { [reply.key ?? "push-hooks"]: { action: reply.action } },
                       requestState: reply.state,
                     }),
               }),
@@ -1725,6 +1727,51 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
             yield* harness.call("pull_request_create", args).pipe(provide(client), Effect.flip);
             return Ref.getUnsafe(client.request)!.requestState!;
           });
+
+        it.effect(
+          "even Full access requires a one-time approval in the app for an upstream PR",
+          () =>
+            Effect.gen(function* () {
+              const { sessions, provide } = yield* shown;
+              const message = "Open a public PR on pingdotgg/t3code?";
+              const harness = yield* makeHarness({
+                thread: lowerThread("full-access"),
+                git: {
+                  createPullRequest: Effect.fnUntraced(function* () {
+                    const approve = yield* ApproveUpstreamPullRequest;
+                    if (!(yield* approve({ message, state: "upstream-pr example" }))) {
+                      return yield* new GitManagerError({
+                        operation: "createPullRequest",
+                        cwd: "/workspace/worktree",
+                        reason: "push-failed",
+                        detail: "Blocked",
+                      });
+                    }
+                    return opened(args.title);
+                  }),
+                },
+              });
+              const reply = (state: string) =>
+                harness
+                  .call("pull_request_create", args)
+                  .pipe(
+                    provide(asClient(true, { key: "upstream-pr", action: "accept", state })),
+                    Effect.result,
+                  );
+              const outside = asClient(true, {
+                key: "upstream-pr",
+                action: "accept",
+                state: "upstream-pr example",
+              });
+              yield* harness.call("pull_request_create", args).pipe(outside.provide, Effect.flip);
+              const unconfirmed = yield* ask(harness, provide);
+              expect((yield* reply(unconfirmed))._tag).toBe("Failure");
+              const state = yield* ask(harness, provide);
+              yield* sessions.answerApprovalRequests(THREAD_ID, message, true);
+              expect((yield* reply(state))._tag).toBe("Success");
+              expect((yield* reply(state))._tag).toBe("Failure");
+            }).pipe(Effect.provide(McpProviderSessions.layer)),
+        );
 
         it.effect("a reply that accepts pushes nothing when the person approved nothing", () =>
           Effect.gen(function* () {

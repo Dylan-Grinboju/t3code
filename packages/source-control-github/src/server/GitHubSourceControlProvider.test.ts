@@ -17,6 +17,7 @@ import * as SourceControlRateLimit from "@t3tools/source-control-core/server/Sou
 
 import type * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+import { ApproveUpstreamPullRequest } from "./forkPullRequest.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubCredentials from "./GitHubCredentials.ts";
@@ -563,6 +564,79 @@ describe("GitHubSourceControlProvider.getChangeRequest", () => {
 });
 
 describe("GitHubSourceControlProvider writes", () => {
+  it.effect(
+    "requires approval for the fork's upstream PR even when GH_REPO overrides the default",
+    () => {
+      const requests: string[] = [];
+      const checkout = (resolved: string) =>
+        harness({
+          remotes: remotesOutput(
+            ["origin", "git@github.com:Dylan-Grinboju/t3code.git"],
+            ["upstream", "https://github.com/pingdotgg/t3code.git"],
+          ),
+          resolved,
+          api: {
+            rest: ({ path }) =>
+              Effect.sync(() => {
+                requests.push(path);
+                return restResponse({ number: 1 }, 201);
+              }),
+          },
+        }).layer;
+      const provider = (resolved = "", GH_REPO = "") =>
+        GitHubSourceControlProvider.make.pipe(
+          Effect.provide(checkout(resolved)),
+          Effect.provideService(HostProcess.Environment, { GH_REPO }),
+        );
+      return Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const bodyFile = yield* fs.makeTempFileScoped();
+        const input = {
+          cwd: "/repo",
+          baseRefName: "main",
+          headSelector: "Dylan-Grinboju:feature",
+          title: "Feature",
+          bodyFile,
+          draft: true,
+        };
+        const upstream = yield* provider();
+        const blocked = yield* upstream.createChangeRequest(input).pipe(Effect.flip);
+        assert.strictEqual(blocked.reason, "forbidden");
+        const marked = "remote.origin.gh-resolved base";
+        const overridden = yield* provider(marked, "PingDotGG/T3Code");
+        const denied = yield* overridden
+          .createChangeRequest({ ...input, headSelector: "feature" })
+          .pipe(
+            Effect.provideService(ApproveUpstreamPullRequest, () => Effect.succeed(false)),
+            Effect.flip,
+          );
+        assert.strictEqual(denied.reason, "forbidden");
+        assert.deepStrictEqual(requests, []);
+
+        const fork = yield* provider(marked);
+        yield* fork.createChangeRequest({ ...input, headSelector: "feature" });
+        assert.deepStrictEqual(requests, ["repos/dylan-grinboju/t3code/pulls"]);
+
+        let state: string | undefined;
+        const approved = upstream.createChangeRequest(input).pipe(
+          Effect.provideService(ApproveUpstreamPullRequest, (request) => {
+            assert.include(request.message, "pingdotgg/t3code");
+            assert.include(request.message, input.headSelector);
+            state ??= request.state;
+            return Effect.succeed(state === request.state);
+          }),
+        );
+        yield* approved;
+        yield* fs.writeFileString(bodyFile, "Changed description");
+        yield* Effect.flip(approved);
+        assert.deepStrictEqual(requests, [
+          "repos/dylan-grinboju/t3code/pulls",
+          "repos/pingdotgg/t3code/pulls",
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
   it.effect("creates a cross-repository pull request with an owner:branch head", () => {
     const requests: Array<GitHubRest.GitHubRestInput> = [];
     const { layer } = harness({
