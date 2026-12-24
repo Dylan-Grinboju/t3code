@@ -271,13 +271,17 @@ describe("CodexAdapter runtime policy", () => {
         folders: [{ name: "api", path: "/work/api", isGitRepository: true }],
         extraRoots: ["/work/api"],
       };
-      const build = (runtimeMode: "approval-required" | "auto-accept-edits" | "full-access") =>
+      const build = (
+        runtimeMode: "approval-required" | "auto-accept-edits" | "full-access",
+        configuredWritableRoots: ReadonlyArray<string> = [],
+      ) =>
         CodexAdapter.buildCodexTurnStartParams({
           nativeThreadId: `native-workspace-${runtimeMode}`,
           codexInput: [{ type: "text", text: "test" }],
           runtimePolicy: { runtimeMode, interactionMode: "default", cwd: "/work/app", workspace },
           modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
           hasT3Mcp: false,
+          configuredWritableRoots,
         });
 
       const autoAcceptEdits = yield* build("auto-accept-edits");
@@ -285,7 +289,13 @@ describe("CodexAdapter runtime policy", () => {
         type: "workspaceWrite",
         writableRoots: ["/work/api"],
       });
-      assert.deepEqual((yield* build("approval-required")).sandboxPolicy, { type: "readOnly" });
+      assert.deepEqual((yield* build("auto-accept-edits", ["/data/tracker"])).sandboxPolicy, {
+        type: "workspaceWrite",
+        writableRoots: ["/data/tracker", "/work/api"],
+      });
+      assert.deepEqual((yield* build("approval-required", ["/data/tracker"])).sandboxPolicy, {
+        type: "readOnly",
+      });
       assert.deepEqual((yield* build("full-access")).sandboxPolicy, { type: "dangerFullAccess" });
       // The folder list reaches the model without T3 Code's MCP tools.
       assert.deepEqual(Object.keys(autoAcceptEdits.additionalContext ?? {}), ["t3_code_workspace"]);
