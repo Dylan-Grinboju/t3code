@@ -16,6 +16,7 @@ function setup(shellExists = true) {
 }
 
 vi.mock("../../state/entities", () => ({
+  useThreadWorkspace: () => null,
   useQuietThreadShell: () =>
     entities.shellExists
       ? {
