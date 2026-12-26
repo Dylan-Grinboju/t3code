@@ -1,7 +1,8 @@
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { PreviewForwardedShortcut, ScopedThreadRef } from "@t3tools/contracts";
+import type { PreviewForwardedShortcut } from "@t3tools/contracts/keybindings";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { dispatchPreviewAction } from "../components/preview/previewActionBus";

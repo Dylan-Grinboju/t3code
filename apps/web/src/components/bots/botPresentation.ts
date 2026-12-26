@@ -3,8 +3,8 @@ import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-ru
 import {
   isListedThreadLineage,
   type OrchestrationV2PendingBackgroundTask,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
 
 export function isVisibleBot(thread: EnvironmentThreadShell) {

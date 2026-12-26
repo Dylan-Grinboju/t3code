@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { makeThreadFixture } from "../../test-fixtures";
 import { botStatus, visibleBots } from "./botPresentation";
 

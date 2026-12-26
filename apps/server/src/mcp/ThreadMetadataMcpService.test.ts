@@ -1,10 +1,9 @@
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  ThreadId,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2ThreadShell,
-  type ThreadBot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type ThreadBot } from "@t3tools/contracts/threadBot";
 import { assert, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

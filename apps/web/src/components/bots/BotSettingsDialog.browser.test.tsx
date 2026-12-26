@@ -1,9 +1,12 @@
 import "../../index.css";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { RegistryContext } from "@effect/atom-react";
-import { DEFAULT_SERVER_SETTINGS, ThreadId } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { render } from "../../../test/render";
@@ -145,7 +148,7 @@ it("retries a sync command edit after the bot settings were saved", async () => 
   };
   const shell = makeThreadFixture({ bot });
   const ref = scopeThreadRef(shell.environmentId, shell.id);
-  const config = Atom.make<import("@t3tools/contracts").ServerConfig | null>(null);
+  const config = Atom.make<import("@t3tools/contracts/server").ServerConfig | null>(null);
   using _config = vi.spyOn(serverEnvironment, "configValueAtom").mockReturnValue(config);
   const registry = AtomRegistry.make({
     initialValues: [

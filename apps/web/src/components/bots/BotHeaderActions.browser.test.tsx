@@ -2,9 +2,11 @@ import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { RegistryContext } from "@effect/atom-react";
-import { DEFAULT_SERVER_SETTINGS, ThreadId, type ServerSettings } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { act, render } from "../../../test/render";
 import {
   makeStreamingTimelineFixture,
@@ -91,7 +93,7 @@ it("runs the configured bot sync on its host and allows another attempt after di
   const shell = makeThreadFixture({ bot });
   const ref = scopeThreadRef(shell.environmentId, shell.id);
   vi.mocked(useQuietThreadShell).mockReturnValue(shell);
-  const config = Atom.make<import("@t3tools/contracts").ServerConfig | null>(null);
+  const config = Atom.make<import("@t3tools/contracts/server").ServerConfig | null>(null);
   using _config = vi.spyOn(serverEnvironment, "configValueAtom").mockReturnValue(config);
   using _permission = vi.spyOn(runBotSync, "permissionAtom").mockReturnValue(Atom.make(true));
   const registry = AtomRegistry.make({

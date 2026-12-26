@@ -1,4 +1,5 @@
-import { ThreadGroup, type EnvironmentId } from "@t3tools/contracts";
+import { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import * as Schema from "effect/Schema";

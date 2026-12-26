@@ -3,14 +3,10 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useBotView } from "./botViewState";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import {
-  isListedThreadLineage,
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
-  DEFAULT_BOT_FRESH_AFTER_TURNS,
-  type ScopedThreadRef,
-  type ThreadBot,
-} from "@t3tools/contracts";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { DEFAULT_BOT_FRESH_AFTER_TURNS, type ThreadBot } from "@t3tools/contracts/threadBot";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Equal from "effect/Equal";
 import { useState } from "react";
 import { usePanelTransitionDurationMs } from "../../panelAnimations";

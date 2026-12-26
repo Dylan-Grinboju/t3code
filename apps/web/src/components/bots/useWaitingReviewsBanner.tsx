@@ -1,4 +1,4 @@
-import type { WaitingReview } from "@t3tools/contracts";
+import type { WaitingReview } from "@t3tools/contracts/threadBot";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 

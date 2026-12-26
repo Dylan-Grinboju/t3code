@@ -3,9 +3,9 @@ import {
   type BotRunSyncInput,
   type BotSyncState,
   type BotRunSyncResult,
-  isListedThreadLineage,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadBot";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { projectScriptRuntimeEnv } from "@t3tools/shared/projectScripts";
 import * as Clock from "effect/Clock";
@@ -18,7 +18,8 @@ import * as Exit from "effect/Exit";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";

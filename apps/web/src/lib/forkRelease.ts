@@ -1,6 +1,6 @@
 import { type MessageResolver } from "../i18n/messages";
 import { msg, getMessages, mSource } from "gt-react";
-import type { DesktopForkUpdateState } from "@t3tools/contracts";
+import type { DesktopForkUpdateState } from "@t3tools/contracts/ipc";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
 import { useSyncExternalStore } from "react";
 

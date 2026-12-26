@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { BotHeaderActions } from "../bots/BotHeaderActions";
 import { createContext, use, type RefObject } from "react";
 import { createPortal } from "react-dom";

@@ -1,6 +1,6 @@
 import { T, useGT } from "gt-react";
 import type { FileDiffContentsLoader } from "@pierre/diffs";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { BookOpenIcon } from "lucide-react";
 import { useRef, useState } from "react";

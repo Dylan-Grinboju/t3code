@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { MessageId, ScheduledTaskId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { MessageId, ScheduledTaskId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
 import { deriveTimelineEntriesFromVisibleTurnItems, type TimelineEntry } from "../../session-logic";
 import { botTimelineEntries, quietBotEntries } from "./botTimeline";

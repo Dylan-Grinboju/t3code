@@ -1,10 +1,7 @@
-import {
-  AssistantCitation,
-  EnvironmentId,
-  ThreadId,
-  type ChatImageAttachment,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ChatImageAttachment } from "@t3tools/contracts/chatAttachment";
+import { type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import {

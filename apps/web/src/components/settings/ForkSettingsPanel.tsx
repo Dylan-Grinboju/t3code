@@ -11,7 +11,6 @@ import {
   type ForkUpdateAction,
 } from "../../lib/forkRelease";
 import { ThreadMotionSettings } from "./ThreadMotionSettings";
-import { PeekFilesByDefaultSetting } from "./PeekFilesByDefaultSetting";
 import { useTypeToCite } from "../../lib/forkTypeToCite";
 import { ensureLocalApi } from "../../localApi";
 import { Button } from "../ui/button";
@@ -42,7 +41,7 @@ const FORK_FEATURES = [
   {
     title: msg("Panel animations"),
     description: msg(
-      "Under Appearance, set how long Bot settings, Bot work and Shift-click Peek take to open and close.",
+      "Under Appearance, set how long Bot settings and Bot work take to open and close.",
     ),
   },
   {
@@ -127,9 +126,9 @@ const FORK_FEATURES = [
     ),
   },
   {
-    title: msg("Shelf and Peek"),
+    title: msg("Shelf"),
     description: msg(
-      "The shelf below thread details keeps screenshots and text you pin beside Cite. Select a text pin to return to its source. Pins stay on this device. Shift-click a file or thread reference to peek. Under Chat, turn on Peek files by default to swap click and Shift-click for files.",
+      "The shelf below thread details keeps screenshots and text you pin beside Cite. Select a text pin to return to its source. Pins stay on this device.",
     ),
   },
   {
@@ -187,10 +186,8 @@ const FORK_FEATURES = [
     ),
   },
   {
-    title: msg("Citation and Peek cues"),
-    description: msg(
-      "Cite a passage to see it land in the composer. Press Escape in Peek to briefly outline the reference you opened.",
-    ),
+    title: msg("Citation cue"),
+    description: msg("Cite a passage to see it land in the composer."),
   },
   {
     title: msg("Type to cite"),
@@ -373,7 +370,6 @@ export function ForkSettingsPanel() {
       <SettingsSection id="fork-chat" title={gt`Chat`}>
         <ThreadMotionSettings />
         <TypeToCiteSetting />
-        <PeekFilesByDefaultSetting />
       </SettingsSection>
       <SettingsSection id="fork-browser" title={gt`Browser`}>
         <SettingsUnavailableGroup

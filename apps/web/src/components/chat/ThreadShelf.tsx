@@ -1,7 +1,8 @@
 import { getMessages } from "gt-react";
 import { T, msg, useGT } from "gt-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ChatImageAttachment, ScopedThreadRef } from "@t3tools/contracts";
+import type { ChatImageAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { ImageIcon, PinIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";

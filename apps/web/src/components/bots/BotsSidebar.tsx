@@ -1,11 +1,9 @@
 import { useGT, useMessages } from "gt-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  AuthOrchestrationOperateScope,
-  type ContextMenuSource,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type ContextMenuSource } from "@t3tools/contracts/ipc";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { BotAvatar } from "./BotIdentity";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { readEnvironmentScope } from "../../state/session";

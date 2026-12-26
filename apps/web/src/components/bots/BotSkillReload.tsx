@@ -2,11 +2,8 @@ import { T, useGT } from "gt-react";
 import { useEffect } from "react";
 import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  AuthFilesystemReadScope,
-  AuthOrchestrationOperateScope,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthFilesystemReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { isHostPath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { useAtomValue } from "@effect/atom-react";
 import { useProject } from "../../state/entities";

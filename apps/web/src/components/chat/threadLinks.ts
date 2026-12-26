@@ -3,9 +3,9 @@ import {
   issueTrackerBindingScopes,
   type IssueRef,
   type IssueTrackerConnectionList,
-  type OrchestrationV2ProjectedTurnItem,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
+import { type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 
 export type ThreadLinkKind = "pull" | "jira";
 

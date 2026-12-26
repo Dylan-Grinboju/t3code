@@ -1,10 +1,10 @@
 import {
   IssueTrackerKind,
-  ProjectId,
   type IssueTrackerConnection,
   type IssueTrackerConnectionList,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
 import { classifyThreadLink, collectThreadLinks, resolveJiraIssueRef } from "./threadLinks";

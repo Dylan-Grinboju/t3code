@@ -1,8 +1,8 @@
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import type {
   DesktopTelemetryRequestDesktopUpdate,
   DesktopUpdateRemoteOutcome,
-  DesktopUpdateState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/resourceTelemetry";
 import * as Duration from "effect/Duration";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
@@ -269,18 +269,27 @@ export const listenForUpdates = Effect.fn("DesktopRemoteUpdates.listen")(functio
           downloadedVersion: string,
           update?: PreparedForkUpdate,
         ) {
-          yield* Ref.set(
-            preparedUpdateRef,
-            Option.some({
-              requestId: request.requestId,
-              channel: request.channel,
-              targetVersion: request.targetVersion,
-              downloadedVersion,
-              ...(update ? { fork: update } : {}),
-              status: "prepared",
-              expiresAt: (yield* Clock.currentTimeMillis) + Duration.toMillis(PREPARED_UPDATE_TTL),
-            }),
+          const expiresAt =
+            (yield* Clock.currentTimeMillis) + Duration.toMillis(PREPARED_UPDATE_TTL);
+          // Check cancellation inside Ref.modify so a cancel completing before raceFirst
+          // subscribes or before this write cannot leave a stale prepared entry.
+          const prepared = yield* Ref.modify(preparedUpdateRef, (current) =>
+            Deferred.isDoneUnsafe(cancellation)
+              ? ([false, current] as const)
+              : ([
+                  true,
+                  Option.some({
+                    requestId: request.requestId,
+                    channel: request.channel,
+                    targetVersion: request.targetVersion,
+                    downloadedVersion,
+                    ...(update ? { fork: update } : {}),
+                    status: "prepared" as const,
+                    expiresAt,
+                  }),
+                ] as const),
           );
+          if (!prepared) return;
           yield* publishReport(
             update
               ? {

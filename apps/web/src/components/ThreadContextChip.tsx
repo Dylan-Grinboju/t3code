@@ -2,7 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ThreadContextRecord, ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
 import { useGT } from "gt-react";
@@ -22,7 +23,6 @@ import { ProjectFavicon } from "./ProjectFavicon";
 import { ThreadChipHoverCard } from "./ThreadChipHoverCard";
 import { ThreadHoverCardPopup } from "./ThreadHoverCard";
 import { Tooltip, TooltipTrigger } from "./ui/tooltip";
-import { isPeekClick, useReferencePeek } from "./peek/referencePeek";
 
 const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
   shell === null ? null : shell.title.trim();
@@ -37,7 +37,6 @@ export function ThreadContextChip(props: {
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
-  const peek = useReferencePeek();
   const threadRef = { environmentId, threadId };
   const shellAtom = environmentThreadShells.quietThreadShellAtom(threadRef);
   const shellTitle = useAtomValue(shellAtom, selectShellTitle);
@@ -88,15 +87,6 @@ export function ThreadContextChip(props: {
             aria-label={gt`Thread, ${{ title }}`}
             data-markdown-copy={props.copyMarkdown}
             className="no-underline"
-            onClick={(event) => {
-              if (!peek || !isPeekClick(event)) return;
-              event.preventDefault();
-              event.stopPropagation();
-              peek(
-                { kind: "thread", threadRef: { environmentId, threadId }, title },
-                event.currentTarget,
-              );
-            }}
           >
             {project ? (
               <ProjectFavicon
@@ -118,7 +108,6 @@ export function ThreadContextChip(props: {
           project={project}
           iconFallbacks={iconFallbacks}
           unreadable={props.unreadable === true}
-          openHint={peek && !props.unreadable ? gt`Open thread · Shift-click to peek` : undefined}
         />
       </ThreadHoverCardPopup>
     </Tooltip>

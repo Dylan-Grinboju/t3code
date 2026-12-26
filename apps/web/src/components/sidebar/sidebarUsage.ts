@@ -1,9 +1,7 @@
 import { msg } from "gt-react";
-import {
-  ProviderDriverKind,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { type ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import {
   displayLimitWindows,
   elapsedShare,

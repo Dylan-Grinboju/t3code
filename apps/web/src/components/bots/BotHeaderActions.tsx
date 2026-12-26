@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { ListTodoIcon, Settings2Icon } from "lucide-react";
 import { usePanelTransitionDurationMs } from "../../panelAnimations";
 import { useQuietThreadShell } from "../../state/entities";

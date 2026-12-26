@@ -1,4 +1,4 @@
-import type { DesktopForkUpdateState } from "@t3tools/contracts";
+import type { DesktopForkUpdateState } from "@t3tools/contracts/ipc";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("react", () => ({

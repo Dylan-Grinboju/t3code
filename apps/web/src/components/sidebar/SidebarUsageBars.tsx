@@ -4,7 +4,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { collectLimitAccounts, collectLimitPools } from "@t3tools/shared/usageLimits";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { useEffect, useEffectEvent, type ReactNode } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";

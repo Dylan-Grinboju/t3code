@@ -5,11 +5,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpLeftIcon, ChevronDownIcon, FolderGitIcon, FolderIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -30,7 +28,6 @@ import {
 import { useEnvironmentScope } from "../../state/session";
 import { useEnvironmentShellHasSnapshot, useEnvironmentShellStatus } from "../../state/shell";
 import { threadEnvironment } from "../../state/threads";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { buildThreadRouteParams, isThreadRouteSnapshotAuthoritative } from "../../threadRoutes";
 import ChatView from "../ChatView";
@@ -292,7 +289,7 @@ function ThreadTabPane(props: PaneProps) {
 export function useNewThreadTab(host: ScopedThreadRef | null) {
   const gt = useGT();
   const pendingRef = useRef(false);
-  const createThread = useAtomCommand(threadEnvironment.create, { reportFailure: false });
+  const createThread = useOrchestrationCommand(threadEnvironment.create, { reportFailure: false });
   const createTab = async (
     host: ScopedThreadRef,
     hostShell: NonNullable<ReturnType<typeof readThreadShell>>,

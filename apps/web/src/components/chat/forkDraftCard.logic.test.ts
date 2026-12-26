@@ -26,7 +26,13 @@ const parsedFence = (source: string) => {
   const className = Array.isArray(code.properties.className)
     ? code.properties.className.join(" ")
     : undefined;
-  return parseDraftFence(extractFenceLanguage(className), extractPreCodeMeta(pre));
+  return parseDraftFence(
+    extractFenceLanguage(className),
+    extractPreCodeMeta(
+      pre,
+      code.children.map((child) => (child.type === "text" ? child.value : "")).join(""),
+    ),
+  );
 };
 
 describe("parseDraftFence", () => {

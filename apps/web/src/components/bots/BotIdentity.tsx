@@ -7,7 +7,7 @@ import {
   WrenchIcon,
   CompassIcon,
 } from "lucide-react";
-import type { ThreadBot } from "@t3tools/contracts";
+import type { ThreadBot } from "@t3tools/contracts/threadBot";
 import { cn } from "../../lib/utils";
 import { projectIconColorClassName } from "../../projectIconColors";
 import type { botStatus } from "./botPresentation";

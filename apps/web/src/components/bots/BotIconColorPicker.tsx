@@ -1,5 +1,5 @@
 import { T, useGT, useMessages } from "gt-react";
-import { BotGlyph, type ThreadBot } from "@t3tools/contracts";
+import { BotGlyph, type ThreadBot } from "@t3tools/contracts/threadBot";
 import { cn } from "../../lib/utils";
 import { PROJECT_ICON_COLORS } from "../../projectIconColors";
 import { Button } from "../ui/button";

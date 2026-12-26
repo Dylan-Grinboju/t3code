@@ -3,7 +3,7 @@ import * as NodeChildProcess from "node:child_process";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Incremental SHA-256 over a ~200 MB download.
 import * as NodeCrypto from "node:crypto";
 
-import type { DesktopForkUpdateState } from "@t3tools/contracts";
+import type { DesktopForkUpdateState } from "@t3tools/contracts/ipc";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
