@@ -4437,8 +4437,11 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
       };
       const deferredArchiveError = yield* orchestrator
-        .dispatch({
-          ...archive,
+        .closeThreadIfUnchanged({
+          action: "archive",
+          threadId,
+          requestedAt: yield* DateTime.now,
+          requestedSequence: yield* orchestrator.getThreadEventSequence(threadId),
           commandId: CommandId.make("archive-preparing-deferred"),
           expectedLatestRunId: run.id,
         })
