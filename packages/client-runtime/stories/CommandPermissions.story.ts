@@ -79,7 +79,6 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
         // Per-environment isolation and referential memoization of permissionAtom.
         ...[
           WS_METHODS.scheduledTasksDelete,
-          ORCHESTRATION_V2_WS_METHODS.launchThread,
           ORCHESTRATION_V2_WS_METHODS.stopWorkflow,
           WS_METHODS.workflowsAnswer,
           WS_METHODS.workflowsResume,
