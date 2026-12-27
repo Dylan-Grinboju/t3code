@@ -1,4 +1,5 @@
 import { useGT } from "gt-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { ListTodoIcon, Settings2Icon } from "lucide-react";
 import { usePanelTransitionDurationMs } from "../../panelAnimations";
@@ -18,7 +19,7 @@ export function BotHeaderActions({ threadRef }: { threadRef: ScopedThreadRef }) 
   const transitionDurationMs = usePanelTransitionDurationMs();
   if (!shell?.bot) return null;
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <div key={scopedThreadKey(threadRef)} className="flex shrink-0 items-center gap-1">
       <BotStatus status={botStatus(shell)} />
       {isVisibleBot(shell) && (
         <>
@@ -40,7 +41,7 @@ export function BotHeaderActions({ threadRef }: { threadRef: ScopedThreadRef }) 
           <ListTodoIcon aria-hidden />
         </PopoverTrigger>
         <PopoverPopup
-          style={{ transitionDuration: `${transitionDurationMs}ms` }}
+          transitionDurationMs={transitionDurationMs}
           align="end"
           width="lg"
           padding="none"

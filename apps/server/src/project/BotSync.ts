@@ -41,20 +41,40 @@ const make = Effect.gen(function* () {
   const active = yield* FiberMap.make<ThreadId, void>();
   const launches = yield* KeyedLock.make<ThreadId>();
 
-  const states = yield* SubscriptionRef.make<ReadonlyMap<ThreadId, BotSyncState>>(new Map());
+  const states = yield* SubscriptionRef.make<
+    ReadonlyMap<ThreadId, { script: string; state: BotSyncState }>
+  >(new Map());
+  const savedCommands = Stream.unwrap(
+    Effect.gen(function* () {
+      const changes = yield* settings.subscribeChanges;
+      const current = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
+      return Stream.concat(Stream.succeed(current), changes).pipe(
+        Stream.map((saved) => saved?.botSyncCommands),
+      );
+    }),
+  );
   const idle: BotSyncState = { status: "idle", changedAt: 0 };
   const subscribe = (threadId: ThreadId) =>
     SubscriptionRef.changes(states).pipe(
-      Stream.map((byThread) => byThread.get(threadId) ?? idle),
+      Stream.map((byThread) => byThread.get(threadId)),
       Stream.changes,
+      Stream.switchMap((run) => {
+        // An active command still blocks the next launch, even if its replacement was saved.
+        if (!run || run.state.status === "running") return Stream.succeed(run?.state ?? idle);
+        return savedCommands.pipe(
+          Stream.map((commands) => (commands?.[threadId] === run.script ? run.state : idle)),
+          Stream.changes,
+        );
+      }),
     );
   const setStatus = Effect.fn("BotSync.setStatus")(function* (
     threadId: ThreadId,
+    script: string,
     status: BotSyncState["status"],
   ) {
     const changedAt = yield* Clock.currentTimeMillis;
     yield* SubscriptionRef.update(states, (previous) =>
-      new Map(previous).set(threadId, { status, changedAt }),
+      new Map(previous).set(threadId, { script, state: { status, changedAt } }),
     );
   });
 
@@ -65,7 +85,7 @@ const make = Effect.gen(function* () {
       cwd: string,
       started: Deferred.Deferred<void, BotRunSyncError>,
     ) {
-      yield* setStatus(threadId, "running");
+      yield* setStatus(threadId, script, "running");
       const command = ChildProcess.make(script, {
         shell: true,
         cwd,
@@ -89,11 +109,12 @@ const make = Effect.gen(function* () {
         Effect.onExit((exit) => Deferred.done(started, Exit.asVoid(exit))),
       );
       const exitCode = yield* child.exitCode;
-      yield* setStatus(threadId, exitCode === 0 ? "succeeded" : "failed");
+      yield* setStatus(threadId, script, exitCode === 0 ? "succeeded" : "failed");
       if (exitCode !== 0)
         yield* Effect.logWarning("Bot sync command failed", { threadId, exitCode });
     },
-    (effect, threadId) => effect.pipe(Effect.onError(() => setStatus(threadId, "failed"))),
+    (effect, threadId, script) =>
+      effect.pipe(Effect.onError(() => setStatus(threadId, script, "failed"))),
     Effect.scoped,
     Effect.ignore({ log: true }),
   );
