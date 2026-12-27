@@ -278,11 +278,16 @@ function tabScrollViewport(root: HTMLDivElement | null): HTMLDivElement | null {
   return root?.querySelector<HTMLDivElement>('[data-slot="scroll-area-viewport"]') ?? null;
 }
 
-function revealActiveTab(list: HTMLDivElement | null) {
-  list?.querySelector<HTMLElement>("[data-active-tab='true']")?.scrollIntoView({
-    block: "nearest",
-    inline: "nearest",
-  });
+function revealActiveTab(list: HTMLDivElement | null, onlyIfVisible = false) {
+  const tab = list?.querySelector<HTMLElement>("[data-active-tab='true']");
+  if (!list || !tab) return;
+  if (onlyIfVisible) {
+    // A page title can grow after navigation. Don't scroll back to a tab the user scrolled past.
+    const bounds = list.getBoundingClientRect();
+    const rect = tab.getBoundingClientRect();
+    if (rect.right <= bounds.left || rect.left >= bounds.right) return;
+  }
+  tab.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function previewTabIdOf(
@@ -1761,11 +1766,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       content ? [strip, viewport, content] : [strip, viewport],
       (entries) => {
         update();
-        if (
-          entries.some((entry) => entry.target === viewport) &&
-          viewport.scrollWidth > viewport.clientWidth
-        ) {
-          revealActiveTab(list);
+        if (viewport.scrollWidth > viewport.clientWidth) {
+          revealActiveTab(list, !entries.some((entry) => entry.target === viewport));
         }
       },
     );

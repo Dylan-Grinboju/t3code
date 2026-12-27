@@ -48,6 +48,13 @@ declare module "@tanstack/react-router" {
 const TAB_HISTORY_KEY = "t3code:fork-tab-history";
 const THREAD_ROUTE_ID = "/_chat/$environmentId/$threadId";
 
+const toolbarHistory = new WeakMap<Window, (id: string, back: boolean) => boolean>();
+
+/** A browser toolbar may step through its own pages, but never another tab or thread. */
+export function stepPreviewHistory(view: Window, runtimeId: string | null, back: boolean) {
+  return runtimeId !== null && (toolbarHistory.get(view)?.(runtimeId, back) ?? false);
+}
+
 export function useTabHistory() {
   return useLocalStorage(TAB_HISTORY_KEY, false, Schema.Boolean);
 }
@@ -121,6 +128,7 @@ function followBrowser(router: AppRouter, ref: ScopedThreadRef, tabId: string) {
   let url: string | undefined;
   let epoch = appAtomRegistry.get(atom).serverEpoch;
   let replaying: "back" | "forward" | null = null;
+  let untrackedBackSteps = 0;
   const stop = appAtomRegistry.subscribe(
     atom,
     (state) => {
@@ -129,6 +137,7 @@ function followBrowser(router: AppRouter, ref: ScopedThreadRef, tabId: string) {
         url = undefined;
         epoch = state.serverEpoch;
         replaying = null;
+        untrackedBackSteps = 0;
       }
       if (!page || page.navStatus._tag === "Idle" || page.navStatus._tag === "Loading") return;
       const before = url;
@@ -139,6 +148,7 @@ function followBrowser(router: AppRouter, ref: ScopedThreadRef, tabId: string) {
         replaying = null;
         if (traversed) return;
       }
+      untrackedBackSteps = 0;
       if (!page.canGoBack || routeThreadKey(router) !== threadKey) return;
       router.history.push(router.history.location.href, {
         forkBrowserPage: runtimeId(),
@@ -151,14 +161,16 @@ function followBrowser(router: AppRouter, ref: ScopedThreadRef, tabId: string) {
     tabId,
     runtimeId,
     stop,
-    traverse(id: string, back: boolean) {
+    traverse(id: string, back: boolean, fromToolbar = false) {
       if (id !== runtimeId()) return false;
       const page = browserPage(appAtomRegistry.get(atom), tabId);
       if (!(back ? page?.canGoBack : page?.canGoForward)) return false;
+      if (fromToolbar) untrackedBackSteps = Math.max(0, untrackedBackSteps + (back ? 1 : -1));
       replaying = back ? "back" : "forward";
       dispatchPreviewAction(replaying);
       return true;
     },
+    hasUntrackedSteps: () => untrackedBackSteps > 0,
   };
 }
 
@@ -244,16 +256,38 @@ export function startTabHistory(router: AppRouter) {
     );
   }
 
+  // Browser history only exposes the current entry. Remember page steps as we back over them.
+  const forwardPages = new Map<number, string>();
+  toolbarHistory.set(window, (id, back) => {
+    if (browser?.runtimeId() !== id) return false;
+    const state = router.history.location.state;
+    if (
+      browser.hasUntrackedSteps() ||
+      (back ? state.forkBrowserPage : forwardPages.get(state.__TSR_index)) !== id
+    ) {
+      // Pages from before this tab was selected belong only to the embedded browser.
+      return browser.traverse(id, back, true);
+    }
+    if (back) router.history.back();
+    else router.history.forward();
+    return true;
+  });
   let lastState = router.history.location.state;
   const stopHistory = router.history.subscribe(({ location, action }) => {
     const departed = lastState;
     lastState = location.state;
     const delta = traversalDelta;
     traversalDelta = null;
+    if (action.type === "PUSH") forwardPages.clear();
     if (departed === location.state) return;
     const back = action.type === "BACK" || (action.type === "GO" && delta === -1);
     if (!back && action.type !== "FORWARD" && !(action.type === "GO" && delta === 1)) return;
     const entry = back ? departed : location.state;
+    if (back && entry.forkBrowserPage) {
+      forwardPages.set(location.state.__TSR_index, entry.forkBrowserPage);
+    } else if (!back) {
+      forwardPages.delete(departed.__TSR_index);
+    }
     if (enabled && entry.forkBrowserPage && browser?.traverse(entry.forkBrowserPage, back)) return;
     const step = entry.forkPanelTab;
     if (!step && !entry.forkBrowserPage) return;
@@ -285,6 +319,7 @@ export function startTabHistory(router: AppRouter) {
   return () => {
     enabled = false;
     listeners.abort();
+    toolbarHistory.delete(window);
     stopRoute();
     stopSetting();
     stopPanel();
