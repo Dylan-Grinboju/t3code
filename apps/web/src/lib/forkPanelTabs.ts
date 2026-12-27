@@ -30,7 +30,10 @@ export function readPanelAlwaysFullScreen(): boolean {
 }
 
 const showsTab = (state: ThreadRightPanelState | undefined) =>
-  state !== undefined && state.isOpen && state.surfaces.length > 0;
+  state !== undefined &&
+  state.isOpen &&
+  state.activeSurfaceId !== null &&
+  state.surfaces.length > 0;
 
 export function maximizeNewlyShownPanels(
   next: Readonly<Record<string, ThreadRightPanelState>>,

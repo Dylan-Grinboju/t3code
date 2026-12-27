@@ -16,6 +16,10 @@ export function usePanelTabSize() {
   return useLocalStorage<PanelTabSize, PanelTabSize>(TAB_SIZE_KEY, "default", PanelTabSize);
 }
 
+export function subscribePanelTabSize(onChange: () => void) {
+  return subscribeLocalStorageKey(TAB_SIZE_KEY, onChange);
+}
+
 export function startPanelTabSize(): void {
   const apply = () => {
     const size = readLocalStorageValue<PanelTabSize, PanelTabSize>(
@@ -27,5 +31,5 @@ export function startPanelTabSize(): void {
     else document.documentElement.dataset.forkPanelTabSize = size;
   };
   apply();
-  subscribeLocalStorageKey(TAB_SIZE_KEY, apply);
+  subscribePanelTabSize(apply);
 }
