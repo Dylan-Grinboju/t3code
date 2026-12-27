@@ -9,7 +9,12 @@ import { useOpenLink } from "~/browser/useOpenLink";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 
-import { useQuietThreadShell, useTimelineVisibleTurnItems } from "../../state/entities";
+import {
+  useQuietThreadShell,
+  useThreadIssueLinks,
+  useTimelineVisibleTurnItems,
+} from "../../state/entities";
+import { useThreadDetailsExpanded } from "../../threadDetailsExpandedStore";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -20,7 +25,12 @@ import {
 } from "../ui/anchoredCopyToast";
 import { threadDetailPullRequestUrlKey } from "./visibleThreadDetailPullRequests";
 import { JiraLinkPreview } from "./JiraLinkPreview";
-import { collectThreadLinks, type ThreadLink, type ThreadLinkKind } from "./threadLinks";
+import {
+  classifyThreadLink,
+  collectThreadLinks,
+  type ThreadLink,
+  type ThreadLinkKind,
+} from "./threadLinks";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
@@ -37,6 +47,7 @@ interface ThreadLinksPanelProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly visiblePullRequests: ReadonlySet<string>;
+  readonly showLinkedIssues: boolean;
   readonly pullRequestSlotRef: RefCallback<HTMLDivElement>;
 }
 
@@ -45,12 +56,20 @@ export function ThreadLinksPanel({
   environmentId,
   threadId,
   visiblePullRequests,
+  showLinkedIssues,
   pullRequestSlotRef,
 }: ThreadLinksPanelProps) {
   const gt = useGT();
   const threadRef = scopeThreadRef(environmentId, threadId);
   const items = useTimelineVisibleTurnItems(threadRef);
   const links = collectThreadLinks(items);
+  const issues = useThreadIssueLinks(threadRef);
+  const expanded = useThreadDetailsExpanded(showLinkedIssues ? threadRef : null, "issues");
+  const visibleIssues = new Set(
+    showLinkedIssues
+      ? (expanded ? issues : issues.slice(0, 1)).map((issue) => classifyThreadLink(issue.url)?.url)
+      : [],
+  );
   const key = `${environmentId}:${threadId}`;
   return (
     <>
@@ -75,7 +94,7 @@ export function ThreadLinksPanel({
         id="jira"
         title={gt`Jira`}
         threadRef={threadRef}
-        links={links.filter((link) => link.kind === "jira")}
+        links={links.filter((link) => link.kind === "jira" && !visibleIssues.has(link.url))}
       />
     </>
   );

@@ -15,7 +15,7 @@ export interface ThreadLink {
   readonly label: string;
 }
 
-const URL_PATTERN = /https?:\/\/[^\s<>()[\]{}"'`|]+/g;
+const URL_PATTERN = /https?:\/\/(?:(?![,;]https?:\/\/)[^\s<>()[\]{}"'`|])+/gi;
 const TRAILING_PUNCTUATION = /[.,;:!?*_~]+$/;
 const JIRA_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
 
