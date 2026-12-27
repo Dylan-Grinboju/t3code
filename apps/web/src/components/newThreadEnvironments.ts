@@ -21,7 +21,7 @@ export function useNewThreadHiddenEnvironments() {
         ? [...current.filter((id) => id !== environmentId), environmentId]
         : current.filter((id) => id !== environmentId),
     );
-  return { hidden, setHidden };
+  return { hidden, setHidden, reset: () => setHiddenIds(NO_HIDDEN_ENVIRONMENTS) };
 }
 
 export interface NewThreadEnvironmentScope {

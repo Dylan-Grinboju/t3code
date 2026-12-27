@@ -874,9 +874,12 @@ function OpenCommandPaletteDialog(props: {
     viewingEnvironmentLabel !== null
       ? gt`Projects on ${{ environment: viewingEnvironmentLabel }}`
       : hiddenEnvironmentCount > 0
-        ? `Projects · ${hiddenEnvironmentCount} ${hiddenEnvironmentCount === 1 ? "machine" : "machines"} hidden`
+        ? gt`Projects · Hidden machines (${{ count: hiddenEnvironmentCount }})`
         : gt`Projects`;
-  const canSwitchNewThreadEnvironment = isNewThreadInView && newThreadEnvironmentIds.length > 1;
+  const canSwitchNewThreadEnvironment =
+    isNewThreadInView &&
+    (newThreadEnvironmentIds.length > 1 ||
+      newThreadEnvironmentIds.some((id) => hiddenNewThreadEnvironments.has(id)));
   const cycleViewingEnvironment = (direction: 1 | -1) => {
     setViewingEnvironmentId((current) =>
       cycleNewThreadEnvironment(current, newThreadEnvironmentIds, direction),

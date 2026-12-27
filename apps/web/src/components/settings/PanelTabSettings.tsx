@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { usePanelAlwaysFullScreen, useSubagentTabs } from "../../lib/forkPanelTabs";
 import { type PanelTabSize, usePanelTabSize } from "../../lib/forkPanelTabSize";
 import { useTabHistory } from "../../lib/forkTabHistory";
@@ -7,14 +7,15 @@ import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
-const TAB_SIZE_LABELS: Record<PanelTabSize, string> = {
-  default: "Upstream",
-  large: "Large",
-  larger: "Larger",
+const TAB_SIZE_LABELS: Record<PanelTabSize, string | Msg> = {
+  default: msg("Upstream (default)"),
+  large: msg("Large"),
+  larger: msg("Larger"),
 };
 
 export function PanelTabSettings() {
   const gt = useGT();
+  const messages = useMessages();
   const setting = useSearchableSetting();
   const [subagentTabs, setSubagentTabs] = useSubagentTabs();
   const [fullScreen, setFullScreen] = usePanelAlwaysFullScreen();
@@ -100,18 +101,12 @@ export function PanelTabSettings() {
               }}
             >
               <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Panel tab size`}>
-                <SelectValue>{TAB_SIZE_LABELS[tabSize]}</SelectValue>
+                <SelectValue>{messages(TAB_SIZE_LABELS[tabSize])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="default">
-                  <T>Upstream (default)</T>
-                </SelectItem>
-                <SelectItem value="large">
-                  <T>Large</T>
-                </SelectItem>
-                <SelectItem value="larger">
-                  <T>Larger</T>
-                </SelectItem>
+                <SelectItem value="default">{messages(TAB_SIZE_LABELS.default)}</SelectItem>
+                <SelectItem value="large">{messages(TAB_SIZE_LABELS.large)}</SelectItem>
+                <SelectItem value="larger">{messages(TAB_SIZE_LABELS.larger)}</SelectItem>
               </SelectPopup>
             </Select>
           </div>
