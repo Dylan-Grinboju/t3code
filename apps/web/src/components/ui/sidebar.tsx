@@ -41,12 +41,16 @@ const SIDEBAR_COLLAPSE_DRAG_RATIO = 0.75;
 type SidebarDisplayMode = "expanded" | "strip" | "closed";
 
 const SIDEBAR_DISPLAY_MODE_KEY = "t3code:sidebar-display-mode";
+const SIDEBAR_COLLAPSED_MODE_KEY = "t3code:sidebar-collapsed-mode";
+const collapsedModeSchema = Schema.Literals(["strip", "closed"]);
 const SIDEBAR_HOVER_KEY = "t3code:sidebar-hover";
 const sidebarDisplayModeSchema = Schema.Literals(["expanded", "strip", "closed"]);
 
 type SidebarContextProps = {
   displayMode: SidebarDisplayMode;
+  collapsedMode: "strip" | "closed";
   setDisplayMode: (mode: SidebarDisplayMode) => void;
+  resetDisplayMode: () => void;
   hoverEnabled: boolean;
   setHoverEnabled: (enabled: boolean) => void;
   hoverOpen: boolean;
@@ -194,7 +198,12 @@ function createSidebarOpenStore(
     open: displayMode === "expanded",
     openMobile: false,
     displayMode,
-    collapsedMode: displayMode === "strip" ? "strip" : "closed",
+    collapsedMode:
+      displayMode !== "expanded"
+        ? displayMode
+        : displayModes
+          ? readLocalStorageValue(SIDEBAR_COLLAPSED_MODE_KEY, "closed", collapsedModeSchema)
+          : "closed",
     hoverEnabled: displayModes && readLocalStorageValue(SIDEBAR_HOVER_KEY, false, Schema.Boolean),
     hoverOpen: false,
   };
@@ -212,17 +221,23 @@ function createSidebarOpenStore(
     if (next.open !== state.open && !isMobileViewport()) announceSidebarVisibility(next.open, m);
     publish(next);
   };
-  const setDisplayMode = (displayMode: SidebarDisplayMode) => {
+  const setDisplayMode = (
+    displayMode: SidebarDisplayMode,
+    collapsedMode = displayMode === "expanded" ? state.collapsedMode : displayMode,
+  ) => {
     update({
       ...state,
       displayMode,
-      collapsedMode: displayMode === "expanded" ? state.collapsedMode : displayMode,
+      collapsedMode,
       open: displayMode === "expanded",
       hoverOpen: false,
     });
     if (displayModes) {
       try {
         setLocalStorageItem(SIDEBAR_DISPLAY_MODE_KEY, displayMode, sidebarDisplayModeSchema);
+        if (displayMode === "expanded") {
+          setLocalStorageItem(SIDEBAR_COLLAPSED_MODE_KEY, collapsedMode, collapsedModeSchema);
+        }
       } catch (error) {
         console.error("Could not save sidebar display mode.", error);
       }
@@ -266,6 +281,7 @@ function createSidebarOpenStore(
     },
     getSnapshot: () => state,
     setDisplayMode,
+    resetDisplayMode: () => setDisplayMode("expanded", "closed"),
     setHoverOpen,
     setHoverEnabled,
     setOpen,
@@ -303,11 +319,8 @@ function SidebarProvider({
     if (isMobile) store.setHoverOpen(false);
     else store.setOpenMobile(false);
   }, [isMobile, store]);
-  const { open, openMobile, displayMode, hoverEnabled, hoverOpen } = React.useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot,
-  );
+  const { open, openMobile, displayMode, collapsedMode, hoverEnabled, hoverOpen } =
+    React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const [mobileSheetMounted, setMobileSheetMounted] = React.useState(false);
   if (openMobile && !mobileSheetMounted) {
     setMobileSheetMounted(true);
@@ -322,6 +335,8 @@ function SidebarProvider({
   const contextValue: SidebarContextProps = {
     isMobile,
     displayMode,
+    collapsedMode,
+    resetDisplayMode: store.resetDisplayMode,
     setDisplayMode: store.setDisplayMode,
     hoverEnabled,
     setHoverEnabled: store.setHoverEnabled,

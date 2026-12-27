@@ -8,11 +8,14 @@ import { render } from "../../../test/render";
 import { Sidebar, SidebarProvider, SidebarTrigger, useSidebar } from "./sidebar";
 
 function DisplaySettingsControls() {
-  const { setDisplayMode, setHoverEnabled } = useSidebar();
+  const { setDisplayMode, resetDisplayMode, setHoverEnabled } = useSidebar();
   return (
     <>
       <button type="button" onClick={() => setDisplayMode("strip")}>
         Use status strip
+      </button>
+      <button type="button" onClick={resetDisplayMode}>
+        Reset display mode
       </button>
       <button type="button" onClick={() => setHoverEnabled(false)}>
         Turn off hover
@@ -41,11 +44,13 @@ function storedSidebarPreferences(mode: "strip" | "closed", hover: boolean) {
     "t3code:sidebar-display-mode",
     "t3code:sidebar-hover",
     "sidebar_display_modes_test",
+    "t3code:sidebar-collapsed-mode",
   ];
   const previous = keys.map((key) => localStorage.getItem(key));
   localStorage.setItem(keys[0]!, JSON.stringify(mode));
   localStorage.setItem(keys[1]!, JSON.stringify(hover));
   localStorage.setItem(keys[2]!, "false");
+  localStorage.removeItem(keys[3]!);
   return {
     [Symbol.dispose]() {
       keys.forEach((key, index) => {
@@ -97,8 +102,12 @@ describe("Sidebar display modes", () => {
     await userEvent.click(screen.getByRole("button", { name: "Turn off hover" }));
     expect(screen.container.querySelector("[data-sidebar-hover-edge]")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+    await screen.rerender(<DisplayModeHarness key="reload" />);
     await userEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
     expect(localStorage.getItem("t3code:sidebar-display-mode")).toBe('"strip"');
+    await userEvent.click(screen.getByRole("button", { name: "Reset display mode" }));
+    await userEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+    expect(localStorage.getItem("t3code:sidebar-display-mode")).toBe('"closed"');
   });
 
   it("keeps the mobile drawer independent of the desktop mode", async () => {

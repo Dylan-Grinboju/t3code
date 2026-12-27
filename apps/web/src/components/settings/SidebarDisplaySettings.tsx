@@ -17,7 +17,14 @@ export function SidebarDisplaySettings() {
   const gt = useGT();
   const messages = useMessages();
   const setting = useSearchableSetting();
-  const { displayMode, setDisplayMode, hoverEnabled, setHoverEnabled } = useSidebar();
+  const {
+    displayMode,
+    collapsedMode,
+    setDisplayMode,
+    resetDisplayMode,
+    hoverEnabled,
+    setHoverEnabled,
+  } = useSidebar();
   const [usageBarsMeasure, setUsageBarsMeasure] = useUsageBarsMeasure();
   const [hideToolbar, setHideToolbar] = useHideSidebarToolbar();
   const toolbarSetting = setting("hide-sidebar-toolbar");
@@ -28,10 +35,10 @@ export function SidebarDisplaySettings() {
         {...setting("sidebar-display-mode")}
         description={gt`Choose what the thread sidebar shows when it is not open: nothing, or a strip of thread status icons.`}
         resetAction={
-          displayMode !== "expanded" ? (
+          displayMode !== "expanded" || collapsedMode === "strip" ? (
             <SettingResetButton
               ariaLabel={gt`Reset sidebar to default`}
-              onClick={() => setDisplayMode("expanded")}
+              onClick={resetDisplayMode}
             />
           ) : null
         }
