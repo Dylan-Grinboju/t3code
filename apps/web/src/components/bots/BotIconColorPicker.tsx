@@ -7,13 +7,13 @@ import { BotIcon } from "lucide-react";
 import { BotAvatar, botGlyphs } from "./BotIdentity";
 
 const glyphLabels = {
-  robot: msg({ context: "bot icon name" })`Robot`,
-  lighthouse: msg({ context: "bot icon name" })`Lighthouse`,
-  inbox: msg({ context: "bot icon name" })`Inbox`,
-  owl: msg({ context: "bot icon name" })`Owl`,
-  rocket: msg({ context: "bot icon name" })`Rocket`,
-  wrench: msg({ context: "bot icon name" })`Wrench`,
-  compass: msg({ context: "bot icon name" })`Compass`,
+  robot: msg({ context: "bot icon name" })`robot`,
+  lighthouse: msg({ context: "bot icon name" })`lighthouse`,
+  inbox: msg({ context: "bot icon name" })`inbox`,
+  owl: msg({ context: "bot icon name" })`owl`,
+  rocket: msg({ context: "bot icon name" })`rocket`,
+  wrench: msg({ context: "bot icon name" })`wrench`,
+  compass: msg({ context: "bot icon name" })`compass`,
 };
 
 export function BotIconColorPicker({
