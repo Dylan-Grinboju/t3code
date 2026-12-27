@@ -2,10 +2,12 @@ import { useGT } from "gt-react";
 import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
+  createContext,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
+  use,
 } from "react";
 import { useStore } from "zustand";
 
@@ -178,6 +180,8 @@ function SidebarSearchInput({
   );
 }
 
+export const SidebarHeaderOnBackdrop = createContext(false);
+
 export function SidebarHeaderIconButton({
   label,
   tooltip = label,
@@ -191,26 +195,33 @@ export function SidebarHeaderIconButton({
   children?: ReactNode;
 } & Omit<
   ComponentProps<typeof SidebarMenuButton>,
-  "children" | "className" | "tooltip" | "isActive" | "aria-label"
+  "children" | "className" | "tooltip" | "isActive" | "aria-label" | "size" | "variant"
 >) {
+  const onBackdrop = use(SidebarHeaderOnBackdrop);
+  const props = { ...rest, "aria-label": label };
   return (
     <SharedTooltipTrigger
       render={
-        <SidebarMenuButton
-          size="icon"
-          type="button"
-          aria-label={label}
-          {...rest}
-          className={cn("relative size-7 shrink-0 not-pointer-fine:overflow-visible", className)}
-        />
+        onBackdrop ? (
+          <Button {...props} size="icon-sm" variant="media-action" className={className} />
+        ) : (
+          <SidebarMenuButton
+            {...props}
+            size="icon"
+            type="button"
+            className={cn("relative size-7 shrink-0 not-pointer-fine:overflow-visible", className)}
+          />
+        )
       }
       label={tooltip}
     >
       {children}
-      <span
-        aria-hidden
-        className="absolute left-1/2 top-1/2 -z-10 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
-      />
+      {!onBackdrop && (
+        <span
+          aria-hidden
+          className="absolute left-1/2 top-1/2 -z-10 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
+        />
+      )}
     </SharedTooltipTrigger>
   );
 }
