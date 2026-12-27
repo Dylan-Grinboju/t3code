@@ -9,10 +9,7 @@ import { useEffect, useState } from "react";
 
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { useComposerThreadDraft, type DraftId } from "../../composerDraftStore";
-import {
-  assistantCitationNavigation,
-  sideChatParentId,
-} from "../../lib/assistantCitationNavigation";
+import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
 import {
   resolveThreadDetailRef,
   useQuietThreadShell,
@@ -62,12 +59,14 @@ export function ThreadShelf({
   useEffect(() => {
     reportShelfWrite(useThreadShelfStore.getState().rememberImages(threadRef, images));
   }, [threadRef, images]);
-  const pendingImages = draft.images.filter((image) => !shelf.dismissedImages.includes(image.id));
+  const hidden = new Set(shelf.dismissedImages);
+  const pendingImages = draft.images.filter((image) => !hidden.has(image.id));
   const savedImages = shelf.images.filter(
-    (image) =>
-      !shelf.dismissedImages.includes(image.id) &&
-      !pendingImages.some((pending) => pending.id === image.id),
+    (image) => !hidden.has(image.id) && !pendingImages.some((pending) => pending.id === image.id),
   );
+  const canRestoreImages =
+    pendingImages.length < draft.images.length ||
+    shelf.images.some((image) => hidden.has(image.id));
   const count = shelf.pins.length + savedImages.length + pendingImages.length;
   return (
     <section
@@ -100,11 +99,10 @@ export function ThreadShelf({
               aria-label={gt`Go to pinned text: ${{ text: citation.text }}`}
               className="block w-full rounded-lg py-2 pr-8 pl-2 text-left text-xs leading-relaxed hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
               onClick={() =>
-                void navigate(
-                  assistantCitationNavigation(
-                    citation,
-                    citation.threadId === threadRef.threadId ? sideChatParentId(shell) : null,
-                  ),
+                openAssistantCitation(
+                  navigate,
+                  citation,
+                  citation.threadId === threadRef.threadId ? sideChatParentId(shell) : null,
                 )
               }
             >
@@ -142,7 +140,7 @@ export function ThreadShelf({
             <T>Show more screenshots</T>
           </Button>
         ) : null}
-        {shelf.dismissedImages.length > 0 ? (
+        {canRestoreImages ? (
           <Button
             size="xs"
             variant="ghost"

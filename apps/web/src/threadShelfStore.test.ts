@@ -44,14 +44,15 @@ function image(id: string): ChatImageAttachment {
 describe("thread shelf persistence", () => {
   it("keeps the source selector, deduplicates pins, and isolates environments through reload and unpin", () => {
     const { store, storage } = setup();
+    const anotherTab = createThreadShelfStore(storage);
     const first = citation();
     const other = citation("environment-b");
     store.getState().pin(first);
     store.getState().pin(first);
-    store.getState().pin(other);
+    anotherTab.getState().pin(other);
     const restored = createThreadShelfStore(storage);
     expect(restored.getState().shelves[scopedThreadKey(first)]?.pins).toEqual([first]);
-    restored.getState().unpin(first);
+    store.getState().unpin(first);
     const reloaded = createThreadShelfStore(storage);
     expect(reloaded.getState().shelves[scopedThreadKey(first)]?.pins).toEqual([]);
     expect(reloaded.getState().shelves[scopedThreadKey(other)]?.pins).toEqual([other]);
