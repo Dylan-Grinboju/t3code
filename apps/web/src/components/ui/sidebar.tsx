@@ -388,7 +388,10 @@ function SidebarProvider({
             <div
               aria-hidden="true"
               data-sidebar-hover-edge=""
-              className="fixed inset-y-0 left-0 z-60 w-2 [-webkit-app-region:no-drag]"
+              className={cn(
+                "fixed inset-y-0 left-0 z-60 [-webkit-app-region:no-drag]",
+                displayMode === "strip" ? "w-0.5" : "w-2",
+              )}
               onPointerEnter={(event) => {
                 if (event.pointerType === "mouse" || event.pointerType === "pen")
                   store.setHoverOpen(true);

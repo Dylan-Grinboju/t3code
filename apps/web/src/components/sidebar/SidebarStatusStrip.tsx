@@ -15,6 +15,7 @@ import {
 import { useClientSettings } from "../../hooks/useSettings";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { cn } from "../../lib/utils";
+import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { resolveSidebarProjectScope } from "../../sidebarProjectGrouping";
 import { useDelegatedUnderParent, useQuietThreadShells } from "../../state/entities";
 import { liveShellEnvironmentIdsAtom } from "../../state/shell";
@@ -91,7 +92,11 @@ function StatusStripThreads() {
               params={buildThreadRouteParams(ref)}
               aria-label={label}
               className="flex size-7 shrink-0 items-center justify-center rounded hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-              activeProps={{ className: "bg-accent", "aria-current": "page" }}
+              activeProps={{
+                className: "bg-accent",
+                "aria-current": "page",
+                "data-workspace-focus-default": "",
+              }}
             />
           }
         >
@@ -105,21 +110,19 @@ function StatusStripThreads() {
 
 export function SidebarStatusStrip() {
   const gt = useGT();
-  const { displayMode, isMobile, hoverOpen, setHoverOpen } = useSidebar();
+  const { displayMode, isMobile, hoverOpen } = useSidebar();
   // Stays mounted under a hover-revealed sidebar so it does not flash while the panel slides.
   if (isMobile || displayMode !== "strip") return null;
 
   return (
     <nav
+      {...workspaceAreaProps("sidebar", 0)}
       aria-label={gt`Chat status strip`}
       data-sidebar-status-strip=""
       inert={hoverOpen}
-      onPointerEnter={(event) => {
-        if (event.pointerType === "mouse" || event.pointerType === "pen") setHoverOpen(true);
-      }}
       className="fixed inset-y-0 left-0 z-20 flex w-(--sidebar-strip-width) flex-col border-r border-sidebar-border bg-sidebar pb-2 pt-(--workspace-topbar-height)"
     >
-      <ScrollArea>
+      <ScrollArea viewportTabIndex={-1}>
         <div className="flex flex-col items-center">
           <StatusStripThreads />
         </div>
