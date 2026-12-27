@@ -110,6 +110,21 @@ describe("Sidebar display modes", () => {
     expect(localStorage.getItem("t3code:sidebar-display-mode")).toBe('"closed"');
   });
 
+  it("closes a temporary sidebar when another window resets hover reveal", async () => {
+    await page.viewport(1280, 800);
+    using _preferences = storedSidebarPreferences("strip", true);
+    await using screen = await render(<DisplayModeHarness />);
+    const wrapper = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]')!;
+    await userEvent.hover(wrapper.querySelector<HTMLElement>("[data-sidebar-hover-edge]")!);
+    await expect.element(wrapper).toHaveAttribute("data-sidebar-hover-open", "true");
+    const key = "t3code:sidebar-hover";
+    localStorage.setItem(key, "false");
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue: "false" }));
+    await expect.element(wrapper).not.toHaveAttribute("data-sidebar-hover-open");
+    expect(wrapper.dataset.sidebarMode).toBe("strip");
+    expect(wrapper.querySelector("[data-sidebar-hover-edge]")).toBeNull();
+  });
+
   it("keeps the mobile drawer independent of the desktop mode", async () => {
     await page.viewport(1280, 800);
     using _preferences = storedSidebarPreferences("strip", true);

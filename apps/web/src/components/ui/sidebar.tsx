@@ -26,6 +26,7 @@ import {
   getLocalStorageItem,
   readLocalStorageValue,
   setLocalStorageItem,
+  subscribeLocalStorageKey,
   writeLocalStorageValue,
 } from "~/hooks/useLocalStorage";
 import { resolveSidebarState, type ResponsiveSidebarState } from "./sidebarState";
@@ -251,20 +252,15 @@ function createSidebarOpenStore(
     if (hoverOpen === state.hoverOpen) return;
     update({ ...state, hoverOpen, open: state.displayMode === "expanded" || hoverOpen });
   };
-  const setHoverEnabled = (hoverEnabled: boolean) => {
+  const syncHoverPreference = () => {
+    const hoverEnabled = readLocalStorageValue(SIDEBAR_HOVER_KEY, false, Schema.Boolean);
+    if (hoverEnabled === state.hoverEnabled) return;
     update({
       ...state,
       hoverEnabled,
       hoverOpen: hoverEnabled && state.hoverOpen,
       open: state.displayMode === "expanded" || (hoverEnabled && state.hoverOpen),
     });
-    if (displayModes) {
-      try {
-        setLocalStorageItem(SIDEBAR_HOVER_KEY, hoverEnabled, Schema.Boolean);
-      } catch (error) {
-        console.error("Could not save sidebar hover preference.", error);
-      }
-    }
   };
   const setOpenMobile = (openMobile: boolean) => {
     if (openMobile === state.openMobile) return;
@@ -275,7 +271,12 @@ function createSidebarOpenStore(
   return {
     subscribe: (listener: () => void) => {
       listeners.add(listener);
+      const unsubscribe = displayModes
+        ? subscribeLocalStorageKey(SIDEBAR_HOVER_KEY, syncHoverPreference)
+        : undefined;
+      if (displayModes) syncHoverPreference();
       return () => {
+        unsubscribe?.();
         listeners.delete(listener);
       };
     },
@@ -283,7 +284,13 @@ function createSidebarOpenStore(
     setDisplayMode,
     resetDisplayMode: () => setDisplayMode("expanded", "closed"),
     setHoverOpen,
-    setHoverEnabled,
+    setHoverEnabled: (enabled: boolean) => {
+      if (displayModes) {
+        writeLocalStorageValue(SIDEBAR_HOVER_KEY, enabled, false, Schema.Boolean, {
+          keepRejected: true,
+        });
+      }
+    },
     setOpen,
     setOpenMobile,
     toggle: () => (isMobileViewport() ? setOpenMobile(!state.openMobile) : setOpen(!state.open)),
