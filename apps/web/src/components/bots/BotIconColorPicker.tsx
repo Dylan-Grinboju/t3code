@@ -1,10 +1,20 @@
-import { T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { BotGlyph, type ThreadBot } from "@t3tools/contracts/threadBot";
 import { cn } from "../../lib/utils";
 import { PROJECT_ICON_COLORS } from "../../projectIconColors";
 import { Button } from "../ui/button";
 import { BotIcon } from "lucide-react";
 import { BotAvatar, botGlyphs } from "./BotIdentity";
+
+const glyphLabels = {
+  robot: msg({ context: "bot icon name" })`Robot`,
+  lighthouse: msg({ context: "bot icon name" })`Lighthouse`,
+  inbox: msg({ context: "bot icon name" })`Inbox`,
+  owl: msg({ context: "bot icon name" })`Owl`,
+  rocket: msg({ context: "bot icon name" })`Rocket`,
+  wrench: msg({ context: "bot icon name" })`Wrench`,
+  compass: msg({ context: "bot icon name" })`Compass`,
+};
 
 export function BotIconColorPicker({
   color,
@@ -27,10 +37,10 @@ export function BotIconColorPicker({
       <div className="flex flex-wrap gap-1" role="group" aria-label={gt`Bot icon`}>
         {[undefined, ...BotGlyph.literals].map((value) => {
           const Icon = value ? botGlyphs[value] : BotIcon;
-          const label = value ?? "robot";
+          const label = messages(glyphLabels[value ?? "robot"]);
           return (
             <Button
-              key={label}
+              key={value ?? "robot"}
               type="button"
               size="icon-sm"
               variant={glyph === value ? "outline" : "ghost"}
