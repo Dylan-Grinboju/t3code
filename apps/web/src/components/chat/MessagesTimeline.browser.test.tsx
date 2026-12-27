@@ -3268,6 +3268,21 @@ it("addresses one of two identical draft fences after streaming", async () => {
   await screen.rerender(timeline(false));
   const editors = page.getByRole("textbox", { name: "Draft text" });
   await editors.nth(1).fill("Revised");
+  const editor = editors.nth(1).element();
+  editor.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, isComposing: true }),
+  );
+  await expect.element(editors.nth(1)).toHaveValue("Revised");
+  editor.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      ctrlKey: true,
+      metaKey: true,
+      keyCode: 229,
+    }),
+  );
+  expect(send).not.toHaveBeenCalled();
   await page.getByRole("checkbox", { name: "Select draft for Team" }).nth(1).click();
   expect(screen.buttons("Send selected (1)")).toHaveLength(1);
   await screen.rerender(timeline(false, "environment-local:forked"));

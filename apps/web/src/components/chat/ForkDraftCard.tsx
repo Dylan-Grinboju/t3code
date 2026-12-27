@@ -187,16 +187,12 @@ function DraftCard({
                 readOnly={sending}
                 onChange={(event) => edit(event.target.value)}
                 onKeyDown={(event) => {
-                  if (sending) return;
+                  if (sending || event.nativeEvent.isComposing || event.keyCode === 229) return;
                   if (event.key === "Escape" && edited) {
                     event.preventDefault();
                     event.stopPropagation();
                     edit(original);
-                  } else if (
-                    event.key === "Enter" &&
-                    (mac ? event.metaKey : event.ctrlKey) &&
-                    !event.nativeEvent.isComposing
-                  ) {
+                  } else if (event.key === "Enter" && (mac ? event.metaKey : event.ctrlKey)) {
                     event.preventDefault();
                     event.stopPropagation();
                     send();
