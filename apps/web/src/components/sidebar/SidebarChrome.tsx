@@ -309,7 +309,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 
   return (
     // Keep room for undo and updates at the minimum sidebar width.
-    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
+    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6 @max-[17rem]:has-[[data-sidebar-usage]]:[&_[data-size=icon]]:max-w-6">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -350,18 +350,18 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
-          <SidebarUsageBars
-            onOpen={handleUsageBarsClick}
-            fallback={
-              !hiddenEntries.includes("usage") ? (
+          {!hiddenEntries.includes("usage") ? (
+            <SidebarUsageBars
+              onOpen={handleUsageBarsClick}
+              fallback={
                 <SidebarUtilityItem
                   icon={<ChartNoAxesColumnIcon />}
                   label={gt`Usage`}
                   onClick={handleUsageClick}
                 />
-              ) : null
-            }
-          />
+              }
+            />
+          ) : null}
           <SidebarUtilityItem
             icon={
               <>

@@ -43,8 +43,6 @@ function measured(row: SidebarUsageRow, measure: UsageBarsMeasure) {
 }
 
 const REFRESH_INTERVAL_MS = 10 * 60_000;
-// Within this many points of even pace reads as on pace.
-const ON_PACE_POINTS = 5;
 
 /** Keeps provider limits fresh while the sidebar shows them; the shared throttle spaces the probes. */
 function useLimitsAutoRefresh() {
@@ -79,7 +77,7 @@ function useLimitsAutoRefresh() {
 function paceText(row: SidebarUsageRow, resolve: MessageResolver) {
   const delta = row.projection?.paceDelta;
   if (delta === undefined) return null;
-  if (Math.abs(delta) < ON_PACE_POINTS) return resolve(msg("On pace"));
+  if (row.pace === "on") return resolve(msg("On pace"));
   return delta > 0
     ? resolve(msg`${{ percent: delta }}% faster than the window`)
     : resolve(msg`${{ percent: -delta }}% slower than the window`);
@@ -112,16 +110,15 @@ function UsageBarRow({
 }) {
   const color = barColor(row.driver);
   const { percent, tick } = measured(row, measure);
-  const delta = row.projection?.paceDelta ?? null;
   return (
-    <span className="grid grid-cols-[0.75rem_minmax(0,1fr)_1.75rem] items-center gap-1.5">
+    <span className="flex h-3 items-center gap-1">
       <ProviderInstanceIcon
         driverKind={row.driver}
         displayName={row.label}
-        className="size-3"
+        className="size-3 @max-[2.5rem]/usage:hidden"
         iconClassName="size-3"
       />
-      <span className="relative h-1.5 min-w-0 rounded-full bg-muted">
+      <span className="relative h-1.5 min-w-0 flex-1 rounded-full bg-muted">
         <span
           className="absolute inset-y-0 left-0 rounded-full opacity-70"
           style={{ width: `${percent}%`, backgroundColor: color }}
@@ -135,8 +132,8 @@ function UsageBarRow({
       </span>
       <span
         className={cn(
-          "text-right text-3xs leading-none tabular-nums",
-          delta !== null && delta >= ON_PACE_POINTS ? "text-warning" : "text-muted-foreground",
+          "w-7 text-right text-3xs leading-none tabular-nums @max-[4.75rem]/usage:hidden",
+          row.pace === "ahead" ? "text-warning" : "text-muted-foreground",
         )}
       >
         {percent}%
@@ -169,12 +166,19 @@ export function SidebarUsageBars(props: {
     .join(", ")}`;
 
   return (
-    <SidebarMenuItem className="min-w-0 flex-1">
+    <SidebarMenuItem data-sidebar-usage="" className="@container/usage min-w-0 grow basis-8">
       <Tooltip>
         <TooltipTrigger
-          render={<SidebarMenuButton aria-label={label} onClick={props.onOpen} size="lg" />}
+          render={
+            <SidebarMenuButton
+              className="relative"
+              aria-label={label}
+              onClick={props.onOpen}
+              size="lg"
+            />
+          }
         >
-          <span className="flex w-full min-w-0 flex-col gap-1">
+          <span className="absolute inset-x-1 flex flex-col gap-1">
             {rows.map((row) => (
               <UsageBarRow key={row.key} row={row} measure={measure} />
             ))}
