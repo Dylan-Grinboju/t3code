@@ -185,14 +185,19 @@ export function BotSettingsDialog({
           <DialogTitle>
             {confirmingDisable ? gt`Disable bot?` : bot ? gt`Bot settings` : gt`Make this a bot`}
           </DialogTitle>
-          <DialogDescription>
-            {confirmingDisable
-              ? gt`This removes the bot settings and returns this chat to the normal thread list. Conversation history and work files are kept. Existing automations continue until you disable them in Automations. A saved sync command becomes available again if you re-enable the bot.`
-              : gt`Keep a standing objective and work state across conversations.`}
-          </DialogDescription>
+          {!confirmingDisable && (
+            <DialogDescription>
+              {gt`Keep a standing objective and work state across conversations.`}
+            </DialogDescription>
+          )}
         </DialogHeader>
-        <DialogPanel hidden={confirmingDisable}>
-          {bot && (
+        <DialogPanel key={confirmingDisable ? "disable" : "settings"}>
+          {confirmingDisable && (
+            <DialogDescription>
+              {gt`This removes the bot settings and returns this chat to the normal thread list. Conversation history and work files are kept. Existing automations continue until you disable them in Automations. A saved sync command becomes available again if you re-enable the bot.`}
+            </DialogDescription>
+          )}
+          {bot && !confirmingDisable && (
             <div className="mb-5 flex flex-wrap items-center gap-3 border-b pb-4">
               <ToggleGroup
                 aria-label={gt`Conversation detail`}
@@ -227,6 +232,7 @@ export function BotSettingsDialog({
           )}
 
           <form
+            hidden={confirmingDisable}
             aria-label={gt`Bot settings`}
             aria-busy={saving}
             className="grid gap-4"
@@ -347,6 +353,8 @@ export function BotSettingsDialog({
                   <Button
                     type="submit"
                     value="reload"
+                    size="multiline"
+                    className="max-w-full"
                     variant={edited ? "default" : "outline"}
                     disabled={saving}
                   >
