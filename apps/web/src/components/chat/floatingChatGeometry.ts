@@ -37,26 +37,22 @@ export function floatingChatBounds(
   };
 }
 
+export function floatingChatAnchor(placement: FloatingChatPlacement) {
+  const offset = clamp(placement.offset, 1);
+  return {
+    x: placement.edge === "left" ? 0 : placement.edge === "right" ? 1 : offset,
+    y: placement.edge === "top" ? 0 : placement.edge === "bottom" ? 1 : offset,
+  };
+}
+
 export function floatingChatPosition(
   placement: FloatingChatPlacement,
   bounds: ReturnType<typeof floatingChatBounds>,
 ) {
-  const offset = clamp(placement.offset, 1);
+  const anchor = floatingChatAnchor(placement);
   return {
-    left:
-      bounds.left +
-      (placement.edge === "left"
-        ? 0
-        : placement.edge === "right"
-          ? bounds.travelX
-          : bounds.travelX * offset),
-    top:
-      bounds.top +
-      (placement.edge === "top"
-        ? 0
-        : placement.edge === "bottom"
-          ? bounds.travelY
-          : bounds.travelY * offset),
+    left: bounds.left + bounds.travelX * anchor.x,
+    top: bounds.top + bounds.travelY * anchor.y,
   };
 }
 
@@ -75,6 +71,13 @@ export function dockFloatingChat(
     bottom: bounds.travelY - y,
   };
   let edge = placement.edge;
+  // A full-height chat touches top and bottom everywhere. Prefer the edge the drag reached.
+  if (bounds.travelY === 0 && bounds.travelX > 0 && (x === 0 || x === bounds.travelX)) {
+    edge = x === 0 ? "left" : "right";
+  }
+  if (bounds.travelX === 0 && bounds.travelY > 0 && (y === 0 || y === bounds.travelY)) {
+    edge = y === 0 ? "top" : "bottom";
+  }
   for (const candidate of ["top", "right", "bottom", "left"] as const) {
     if (distances[candidate] < distances[edge]) edge = candidate;
   }
@@ -83,8 +86,21 @@ export function dockFloatingChat(
   return {
     ...placement,
     edge,
-    offset: travel === 0 ? placement.offset : (horizontal ? x : y) / travel,
+    offset:
+      travel === 0
+        ? floatingChatAnchor(placement)[horizontal ? "x" : "y"]
+        : (horizontal ? x : y) / travel,
   };
+}
+
+export function floatingChatResizeLimit(
+  bounds: ReturnType<typeof floatingChatBounds>,
+  left: number,
+  side: "left" | "right",
+) {
+  const leftSpace = left - bounds.left;
+  const available = side === "left" ? leftSpace : bounds.travelX - leftSpace;
+  return Math.min(FLOATING_CHAT_MAX_WIDTH, bounds.width + available);
 }
 
 export function resizeFloatingChat(
@@ -93,13 +109,12 @@ export function resizeFloatingChat(
   side: "left" | "right",
   delta: number,
 ) {
-  const bounds = floatingChatBounds(area, placement.width, 0);
+  const bounds = floatingChatBounds(area, Math.max(FLOATING_CHAT_MIN_WIDTH, placement.width), 0);
   const position = floatingChatPosition(placement, bounds);
   const requestedWidth = bounds.width + (side === "left" ? -delta : delta);
   const width = Math.min(
     Math.max(FLOATING_CHAT_MIN_WIDTH, requestedWidth),
-    FLOATING_CHAT_MAX_WIDTH,
-    Math.max(0, area.width - FLOATING_CHAT_MARGIN * 2),
+    floatingChatResizeLimit(bounds, position.left, side),
   );
   const nextBounds = floatingChatBounds(area, width, 0);
   const left = side === "left" ? position.left + bounds.width - width : position.left;

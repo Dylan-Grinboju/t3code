@@ -48,6 +48,7 @@
   height: var(--floating-chat-content-height);
 }
 
+[data-floating-chat-dock][data-floating-chat-expanded="false"] [data-thread-find-bar],
 [data-floating-chat-dock][data-floating-chat-expanded="false"] [data-floating-chat-conversation] {
   visibility: hidden;
 }
