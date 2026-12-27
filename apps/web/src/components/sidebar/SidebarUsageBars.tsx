@@ -1,4 +1,4 @@
-import { msg, T, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
@@ -38,7 +38,6 @@ function measured(row: SidebarUsageRow, measure: UsageBarsMeasure) {
     percent: used ? 100 - row.remainingPercent : row.remainingPercent,
     tick:
       row.evenPacePercent === null ? null : used ? 100 - row.evenPacePercent : row.evenPacePercent,
-    word: used ? "used" : "left",
   };
 }
 
@@ -79,8 +78,8 @@ function paceText(row: SidebarUsageRow, resolve: MessageResolver) {
   if (delta === undefined) return null;
   if (row.pace === "on") return resolve(msg("On pace"));
   return delta > 0
-    ? resolve(msg`${{ percent: delta }}% faster than the window`)
-    : resolve(msg`${{ percent: -delta }}% slower than the window`);
+    ? resolve(msg`${{ points: delta }} percentage points ahead of pace`)
+    : resolve(msg`${{ points: -delta }} percentage points behind pace`);
 }
 
 function projectionText(row: SidebarUsageRow, now: number, resolve: MessageResolver) {
@@ -151,6 +150,7 @@ export function SidebarUsageBars(props: {
   readonly fallback: ReactNode;
 }) {
   useLimitsAutoRefresh();
+  const gt = useGT();
   const [measure] = useUsageBarsMeasure();
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const messages = useMessages();
@@ -159,11 +159,17 @@ export function SidebarUsageBars(props: {
   const rows = sidebarUsageRows(
     collectLimitPools(collectLimitAccounts(presentations), now),
     now,
-  ).map((row) => ({ ...row, label: messages(row.label) }));
+  ).map((row) => {
+    const label = messages(row.label);
+    const { percent } = measured(row, measure);
+    const summary =
+      measure === "used"
+        ? gt`${{ label }}: ${{ used: percent }}% used`
+        : gt`${{ label }}: ${{ remaining: percent }}% left`;
+    return { ...row, label, summary };
+  });
   if (rows.length === 0) return props.fallback;
-  const label = `Usage: ${rows
-    .map((row) => `${row.label} ${measured(row, measure).percent}% ${measured(row, measure).word}`)
-    .join(", ")}`;
+  const label = gt`Usage: ${{ limits: rows.map((row) => row.summary).join(", ") }}`;
 
   return (
     <SidebarMenuItem data-sidebar-usage="" className="@container/usage min-w-0 grow basis-8">
@@ -192,7 +198,7 @@ export function SidebarUsageBars(props: {
               return (
                 <div key={row.key} className="flex flex-col gap-0.5">
                   <span className="text-foreground">
-                    {row.label}: {measured(row, measure).percent}% {measured(row, measure).word}
+                    {row.summary}
                     {pace ? ` · ${pace}` : ""}
                   </span>
                   {projection ? <span className="text-muted-foreground">{projection}</span> : null}
