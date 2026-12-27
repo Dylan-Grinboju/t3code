@@ -140,9 +140,14 @@ function LimitControls({ stored, reason }: { stored: Limits; reason: string | un
               </label>
             ))}
           </fieldset>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">{gt`The main agent does not count toward the limit.`}</p>
-            <Button type="submit" size="sm" disabled={!dirty || disabled}>{gt`Save limits`}</Button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">{gt`The main agent does not count toward the limit.`}</p>
+            <Button
+              type="submit"
+              size="sm-multiline"
+              className="max-w-full"
+              disabled={!dirty || disabled}
+            >{gt`Save limits`}</Button>
           </div>
         </form>
       ) : null}

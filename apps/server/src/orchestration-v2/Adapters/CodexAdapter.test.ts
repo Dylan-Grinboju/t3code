@@ -53,6 +53,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -3341,9 +3342,10 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
       const limits = { ...DEFAULT_SERVER_SETTINGS.codexSubagentLimits, enabled: true, ultra: 23 };
       yield* settings.updateSettings({ codexSubagentLimits: limits });
       const key = "agents.max_concurrent_threads_per_session";
-      const loads: Array<unknown> = [];
+      const loads: Array<Record<string, unknown>> = [];
       const { thread } = yield* openCodexHarness({
         scenario: "codex-effort-limits",
+        runtimePolicy: { environment: { EXAMPLE: Redacted.make("sample") } },
         models: Effect.succeed([
           {
             slug: CODEX_TEST_MODEL_SELECTION.model,
@@ -3367,8 +3369,11 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
         ]),
         client: {
           onRequest: (method, params, ctrl, fallback) => {
+            if (method === "config/read") {
+              return Effect.succeed({ config: { model_reasoning_effort: "max" }, origins: {} });
+            }
             if (method === "thread/start" || method === "thread/resume") {
-              loads.push((params as { config: Record<string, unknown> }).config[key]);
+              loads.push((params as { config: Record<string, unknown> }).config);
             }
             if (method === "thread/unsubscribe") {
               return ctrl
@@ -3397,7 +3402,52 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
         codexSubagentLimits: DEFAULT_SERVER_SETTINGS.codexSubagentLimits,
       });
       yield* thread.turn("Restore Codex defaults.");
-      assert.deepEqual(loads, [3, 23, 9, 3, undefined]);
+      assert.deepEqual(
+        loads.map((config) => config[key]),
+        [3, 23, 9, 3, undefined],
+      );
+      for (const config of loads) {
+        assert.equal(config["shell_environment_policy.set.EXAMPLE"], "sample");
+      }
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("uses Codex’s configured effort for the subagent limit without overriding it", () =>
+    Effect.gen(function* () {
+      const settings = yield* ServerSettings.ServerSettingsService;
+      yield* settings.updateSettings({
+        codexSubagentLimits: {
+          ...DEFAULT_SERVER_SETTINGS.codexSubagentLimits,
+          enabled: true,
+          high: 7,
+        },
+      });
+      const { thread, controller } = yield* openCodexHarness({
+        scenario: "codex-config-effort-limit",
+        client: {
+          onRequest: (method, _params, _ctrl, fallback) =>
+            method === "config/read"
+              ? Effect.succeed({ config: { model_reasoning_effort: "high" }, origins: {} })
+              : fallback(),
+        },
+      });
+      yield* thread.turn("Start.");
+      yield* thread.resume();
+      yield* thread.fork();
+      const methods = ["thread/start", "thread/resume", "thread/fork"];
+      const loads = controller.requests().filter(({ method }) => methods.includes(method));
+      assert.deepEqual(
+        loads.map(({ method }) => method),
+        methods,
+      );
+      for (const load of loads) {
+        const { config } = load.params as { config: Record<string, unknown> };
+        assert.equal(config["agents.max_concurrent_threads_per_session"], 7);
+        assert.notProperty(config, "model_reasoning_effort");
+      }
+      const turn = controller.requests().find((request) => request.method === "turn/start");
+      assert.isDefined(turn);
+      assert.notProperty(turn.params, "effort");
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
