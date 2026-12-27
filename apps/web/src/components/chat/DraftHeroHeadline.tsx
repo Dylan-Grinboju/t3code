@@ -330,13 +330,14 @@ function DraftHeroProjectPicker({
     hidden: hiddenEnvironments,
     searching: pickerQuery.trim().length > 0,
   };
+  const includeEnvironment = (id: EnvironmentId) => isNewThreadEnvironmentShown(id, scope);
   const projectPickerEntries = hasPopupContent
     ? buildSidebarProjectPickerEntries({
         groups: pickableGroups,
         preferredProjectRef: activeProjectRef,
         // The draft's own project stays listed even on a hidden machine.
         includeEnvironment: (id, group) =>
-          group.projectKey === activeProjectKey || isNewThreadEnvironmentShown(id, scope),
+          group.projectKey === activeProjectKey || includeEnvironment(id),
       })
     : [];
   const projectEntryByKey: ReadonlyMap<string, SidebarProjectPickerEntry> = hasPopupContent
@@ -395,7 +396,7 @@ function DraftHeroProjectPicker({
     if (!entry || key === activeProjectKey) {
       return;
     }
-    onSelectProject(readNewThreadProject(entry.targetProject));
+    onSelectProject(readNewThreadProject(entry.targetProject, includeEnvironment));
   };
 
   const listExtraData = {

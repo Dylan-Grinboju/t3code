@@ -6,6 +6,7 @@ import {
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 
 import { getClientSettings } from "../hooks/useSettings";
@@ -16,7 +17,10 @@ import { environmentServerConfigsAtom } from "../state/server";
 import { readEnvironmentScope } from "../state/session";
 
 /** Where a new thread opens when the user named `project` but not a machine. */
-export function readNewThreadProject(project: EnvironmentProject): EnvironmentProject {
+export function readNewThreadProject(
+  project: EnvironmentProject,
+  includeEnvironment?: (id: EnvironmentId) => boolean,
+): EnvironmentProject {
   const configs = appAtomRegistry.get(environmentServerConfigsAtom);
   const connectedIds = appAtomRegistry.get(environmentSummaries.connectedEnvironmentIdsAtom);
   return resolveNewThreadProject({
@@ -24,6 +28,7 @@ export function readNewThreadProject(project: EnvironmentProject): EnvironmentPr
     projects: readProjects(),
     settings: selectProjectGroupingSettings(getClientSettings()),
     hasReadyProvider: ({ environmentId, id }) =>
+      includeEnvironment?.(environmentId) !== false &&
       projectHasReadyProvider(
         connectedIds.includes(environmentId) &&
           readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
