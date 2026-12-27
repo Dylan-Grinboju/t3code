@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 import { useEffect } from "react";
 
+import { isTypingShortcutReserved } from "../components/chat/composerFocusRedirect";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { isEditableFocused } from "./editableFocus";
@@ -30,6 +31,10 @@ function printableKey(event: KeyboardEvent): string | null {
 
 const activeHandlers = new WeakMap<Document, (text: string) => boolean>();
 const pendingText = new WeakMap<Document, string>();
+
+export function hasTypeToCiteSelection(document: Document): boolean {
+  return activeHandlers.has(document);
+}
 
 function bufferUntilCommentFocus(document: Document) {
   pendingText.set(document, "");
@@ -63,7 +68,7 @@ export function claimTypeToCite(event: KeyboardEvent): boolean {
   if (key === null) return false;
   if (pending !== undefined) {
     pendingText.set(document, pending + key);
-  } else if (!key.trim() || !activeHandler?.(key)) {
+  } else if (!key.trim() || isTypingShortcutReserved(event) || !activeHandler?.(key)) {
     return false;
   } else {
     bufferUntilCommentFocus(document);

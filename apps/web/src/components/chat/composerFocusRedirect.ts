@@ -121,16 +121,18 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
   return true;
 }
 
+export function isTypingShortcutReserved(event: KeyboardEvent): boolean {
+  return (
+    isSurfaceLauncherKey(event) || isPendingUserInputOptionKey(event) || isKeyClaimedInPath(event)
+  );
+}
+
 export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   if (event.isComposing || event.keyCode === 229) return false;
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   if (!/^.$/u.test(event.key)) return false;
   if (!shouldRedirectInputToComposer(event)) return false;
-  if (isSurfaceLauncherKey(event)) return false;
-  if (isPendingUserInputOptionKey(event)) return false;
-  if (isKeyClaimedInPath(event)) return false;
-
-  return true;
+  return !isTypingShortcutReserved(event);
 }
 
 export function wslImagePasteReader(data: DataTransfer, trusted: boolean) {

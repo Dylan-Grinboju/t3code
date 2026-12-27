@@ -28,7 +28,7 @@ import {
   threadFindTakesEscape,
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
 } from "./composerFocusRedirect";
-import { claimTypeToCite } from "../../lib/forkTypeToCite";
+import { claimTypeToCite, hasTypeToCiteSelection } from "../../lib/forkTypeToCite";
 import { COMPOSER_SHORTCUT_COMMANDS, composerShortcutCommands } from "./composerShortcuts";
 
 /** Returning false lets the key through, except for cycling while a terminal owns focus. */
@@ -234,18 +234,20 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       }
       return cachedShortcutContext;
     };
+    const typeToFocus = !inSideChatPane && shouldTypeToFocusComposer(event);
+    // The selection toolbar handles explicit Cite bindings on document capture.
+    if (
+      (typeToFocus || (event.key.length === 1 && hasTypeToCiteSelection(doc))) &&
+      doc.querySelector('[data-assistant-cite-action="enabled"]') &&
+      resolveShortcutCommand(event, keybindings, { context: getShortcutContext() }) ===
+        "chat.citeSelection"
+    )
+      return;
     if (claimTypeToCite(event)) return;
 
-    if (!inSideChatPane && shouldTypeToFocusComposer(event)) {
+    if (typeToFocus) {
       const shortcutContext = getShortcutContext();
-      const claimsCiteSelection =
-        (event.view?.document ?? document).querySelector(
-          '[data-assistant-cite-action="enabled"]',
-        ) !== null &&
-        resolveShortcutCommand(event, keybindings, { context: shortcutContext }) ===
-          "chat.citeSelection";
       if (
-        !claimsCiteSelection &&
         !shortcutContext.terminalFocus &&
         !shortcutContext.previewFocus &&
         !shortcutContext.modelPickerOpen &&

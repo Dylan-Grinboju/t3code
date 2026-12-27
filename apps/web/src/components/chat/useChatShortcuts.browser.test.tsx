@@ -100,6 +100,7 @@ function Chat(props: {
       ctrl("c", "thread.copyReference", true),
       ...compileResolvedKeybindingsConfig([
         { key: "mod+e", command: "chat.find", when: "composerFocus" },
+        { key: "q", command: "chat.citeSelection" },
         { key: "ctrl+shift+enter", command: "thread.steerQueuedMessage" },
         { key: "alt+arrowup", command: "thread.editQueuedMessage" },
       ]),
@@ -363,6 +364,18 @@ it("keeps typed citation comments in the window that owns the selection", async 
   const main: string[] = [];
   const popout: string[] = [];
   const cite = vi.fn(() => true);
+  const toolbar = view.document.body.appendChild(view.document.createElement("button"));
+  toolbar.dataset.assistantCiteAction = "enabled";
+  const explicitCite = vi.fn();
+  view.document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "q" || event.defaultPrevented) return;
+      event.preventDefault();
+      explicitCite();
+    },
+    true,
+  );
   function Selection() {
     useTypeToCiteListener(true, cite);
     return null;
@@ -380,6 +393,14 @@ it("keeps typed citation comments in the window that owns the selection", async 
   const type = (doc: Document, key: string) =>
     doc.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
   type(document, "a");
+  view.document.body.dataset.pendingUserInputOptions = "2";
+  expect(type(view.document, "1")).toBe(true);
+  delete view.document.body.dataset.pendingUserInputOptions;
+  view.document.body.dataset.surfaceLauncherKeys = "F";
+  expect(type(view.document, "f")).toBe(true);
+  delete view.document.body.dataset.surfaceLauncherKeys;
+  type(view.document, "q");
+  expect(explicitCite).toHaveBeenCalledOnce();
   type(view.document, "b");
   type(view.document, "c");
   type(document, "d");
