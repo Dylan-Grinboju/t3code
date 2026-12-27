@@ -9,7 +9,7 @@ import { useOpenLink } from "~/browser/useOpenLink";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 
-import { useThreadShell, useTimelineVisibleTurnItems } from "../../state/entities";
+import { useQuietThreadShell, useTimelineVisibleTurnItems } from "../../state/entities";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -57,7 +57,11 @@ export function ThreadLinksPanel({
       <ThreadLinkGroup
         key={`github:${key}`}
         id="github"
-        linkedRows={<div ref={pullRequestSlotRef} className="flex flex-col" />}
+        linkedRows={
+          visiblePullRequests.size > 0 ? (
+            <div ref={pullRequestSlotRef} className="flex flex-col" />
+          ) : null
+        }
         title={gt`Pull requests`}
         threadRef={threadRef}
         links={links.filter((link) => {
@@ -85,7 +89,7 @@ function ThreadLinkGroup(props: {
   readonly linkedRows?: ReactNode;
 }) {
   const gt = useGT();
-  const threadShell = useThreadShell(props.threadRef);
+  const threadShell = useQuietThreadShell(props.id === "jira" ? props.threadRef : null);
   const [visibleCount, setVisibleCount] = useState(LINK_PAGE_COUNT);
   const openLink = useOpenLink(props.threadRef);
   const openPrLink = useOpenPrLink(props.threadRef);
@@ -112,7 +116,7 @@ function ThreadLinkGroup(props: {
     >
       {props.linkedRows}
       {props.links.length > 0 && (
-        <ul className="m-0 list-none p-0">
+        <ul data-thread-details-link-list className="m-0 list-none p-0">
           {props.links.slice(0, visibleCount).map((link) => {
             const Icon = LINK_ICONS[link.kind];
             const control = (title: string | undefined) => (

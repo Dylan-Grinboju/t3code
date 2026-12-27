@@ -17,7 +17,7 @@ export interface ThreadLink {
 
 const URL_PATTERN = /https?:\/\/[^\s<>()[\]{}"'`|]+/g;
 const TRAILING_PUNCTUATION = /[.,;:!?*_~]+$/;
-const JIRA_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+const JIRA_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
 
 /** A GitHub pull request or Jira issue link, keyed by a canonical URL so `/pull/1/files` and `/pull/1` are one entry. */
 export function classifyThreadLink(raw: string): ThreadLink | null {
@@ -31,8 +31,10 @@ export function classifyThreadLink(raw: string): ThreadLink | null {
   const segments = url.pathname.split("/").filter(Boolean);
 
   if (host === "github.com" || host === "www.github.com") {
-    const [owner, repo, type, id] = segments;
-    if (!owner || !repo || type !== "pull" || !id || !/^\d+$/.test(id)) return null;
+    const [owner, repo, type, rawId] = segments;
+    if (!owner || !repo || type !== "pull" || !rawId || !/^\d+$/.test(rawId)) return null;
+    const id = Number(rawId);
+    if (!Number.isSafeInteger(id) || id < 1) return null;
     const repoPath = `${owner}/${repo}`;
     return {
       kind: "pull",
