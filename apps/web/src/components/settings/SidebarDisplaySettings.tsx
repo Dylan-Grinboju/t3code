@@ -36,7 +36,7 @@ export function SidebarDisplaySettings() {
           ) : null
         }
         control={
-          <div className="w-full sm:w-40">
+          <div className="w-full @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:max-w-60">
             <Select
               value={displayMode}
               onValueChange={(mode) => {
@@ -106,7 +106,7 @@ export function SidebarDisplaySettings() {
           ) : null
         }
         control={
-          <div className="w-full sm:w-40">
+          <div className="w-full @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:max-w-60">
             <Select
               value={usageBarsMeasure}
               onValueChange={(measure) => {
