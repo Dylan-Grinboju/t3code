@@ -1905,6 +1905,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             ref={attachTimelineViewportElement}
             className="relative h-full min-h-0 @container-size"
             data-assistant-citation-viewport="true"
+            data-sent-bubble-duration={motionDuration || undefined}
             data-thread-find-key={listIdentityKey}
             data-timeline-loading={loading ? "true" : undefined}
             // Scopes the find ::highlight rules in index.css to a timeline that is searching.
@@ -1912,8 +1913,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
           >
             {motionDuration > 0 ? (
               <ForkRunCompletion
-                thread={listIdentityKey}
-                run={latestRun}
+                key={listIdentityKey}
+                run={announcedRun ?? latestRun}
+                detailBehind={detailBehindShell}
                 duration={motionDuration}
               />
             ) : null}
