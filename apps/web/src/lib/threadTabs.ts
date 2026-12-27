@@ -19,6 +19,7 @@ import {
 import { subscribeAtomChanges } from "../rpc/atomRegistry";
 import { readThreadShell } from "../state/entities";
 import { liveShellEnvironmentIdsAtom } from "../state/shell";
+import { isThreadPoppedOut } from "../threadPopoutStore";
 import { readPanelAlwaysFullScreen, readSubagentTabs } from "./forkPanelTabs";
 import { environmentThreadShells } from "../state/threads";
 
@@ -30,6 +31,16 @@ import { environmentThreadShells } from "../state/threads";
 export type ThreadTabSurface = Extract<RightPanelSurface, { kind: "thread" }>;
 
 export const threadTabSurfaceId = (threadId: ThreadId) => `thread:${threadId}` as const;
+
+/** Null means the project folder. Undefined means the host's checkout is unavailable to this tab. */
+export function tabHostWorktreePath(
+  host: Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "worktreePath"> | null,
+  tab: Pick<EnvironmentThreadShell, "environmentId" | "projectId"> | undefined,
+): string | null | undefined {
+  return host && tab && host.environmentId === tab.environmentId && host.projectId === tab.projectId
+    ? host.worktreePath
+    : undefined;
+}
 
 export function isSideChatOf(
   shell: Pick<EnvironmentThreadShell, "lineage"> | null,
@@ -54,7 +65,7 @@ export function threadTabSurfaces(
 /** Whether `threadId` can open as a tab of `host`: another loaded thread on the same machine. */
 export function canOpenAsThreadTab(host: ScopedThreadRef | null, target: ScopedThreadRef): boolean {
   if (host === null || host.environmentId !== target.environmentId) return false;
-  if (host.threadId === target.threadId) return false;
+  if (host.threadId === target.threadId || isThreadPoppedOut(host)) return false;
   return readThreadShell(host) !== null && readThreadShell(target) !== null;
 }
 
@@ -85,9 +96,9 @@ function withSurfaces(
   added: ReadonlyArray<ThreadTabSurface>,
   activeSurfaceId: string | null,
 ): ThreadRightPanelState {
+  if (added.length === 0) return current;
   const known = new Set(current.surfaces.map((surface) => surface.id));
   const surfaces = [...current.surfaces, ...added.filter((surface) => !known.has(surface.id))];
-  if (surfaces.length === 0) return current;
   return {
     ...current,
     isOpen: true,
@@ -122,19 +133,23 @@ export function promoteThreadTab(
     const added = options.closeHost ? moved : [hostTab, ...moved];
     const removed = new Set([threadTabSurfaceId(threadId), ...moved.map((surface) => surface.id)]);
     const targetState = selectThreadRightPanelState(state.byThreadKey, target);
+    const removedFromTarget = new Set<string>([threadTabSurfaceId(threadId)]);
+    if (options.closeHost) removedFromTarget.add(hostTab.id);
     return {
       byThreadKey: {
         ...state.byThreadKey,
         [hostKey]: withoutSurfaces(hostState, removed),
         [targetKey]: withSurfaces(
-          // The new main must not list itself.
-          withoutSurfaces(targetState, new Set([threadTabSurfaceId(threadId)])),
+          withoutSurfaces(targetState, removedFromTarget),
           added,
           options.closeHost ? null : hostTab.id,
         ),
       },
     };
   });
+  // The full-screen preference can maximize the new panel as it opens, hiding the new main.
+  const panels = useRightPanelStore.getState();
+  if (panels.byThreadKey[targetKey]?.maximized) panels.setChatTabActive(target, true);
   return target;
 }
 
@@ -167,7 +182,7 @@ export function openSubagentTab(parent: ScopedThreadRef, threadId: ThreadId): vo
       activeSurfaceId: idle ? surface.id : current.activeSurfaceId,
     };
     const next: ThreadRightPanelState =
-      fullScreen && !(current.isOpen && current.maximized)
+      fullScreen && (!current.isOpen || current.surfaces.length === 0)
         ? { ...added, maximized: true, chatTabActive: true }
         : added;
     return { byThreadKey: { ...state.byThreadKey, [hostKey]: next } };
@@ -268,6 +283,7 @@ export function startSubagentThreadTabs(): void {
       if (present.has(key)) continue;
       stop();
       waiting.delete(key);
+      handled.delete(key);
     }
     closeGone();
   });

@@ -1,6 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -13,6 +13,7 @@ import {
   openSubagentTab,
   promoteThreadTab,
   startSubagentThreadTabs,
+  tabHostWorktreePath,
   threadTabSurfaceId,
 } from "./threadTabs";
 
@@ -93,6 +94,17 @@ const panel = (threadRef: ReturnType<typeof ref>) =>
 const surfaceIds = (threadRef: ReturnType<typeof ref>) =>
   panel(threadRef).surfaces.map((surface) => surface.id);
 
+it("shares the host checkout only within the tab's project and machine", () => {
+  const host = { environmentId, projectId: ProjectId.make("a"), worktreePath: null };
+  const otherProject = { ...host, projectId: ProjectId.make("b") };
+  const otherMachine = { ...host, environmentId: "env-2" as EnvironmentId };
+  expect(tabHostWorktreePath(host, host)).toBeNull();
+  expect(tabHostWorktreePath(host, otherProject)).toBeUndefined();
+  expect(tabHostWorktreePath(host, otherMachine)).toBeUndefined();
+  expect(tabHostWorktreePath({ ...host, worktreePath: "/a/topic" }, otherProject)).toBeUndefined();
+  expect(tabHostWorktreePath({ ...host, worktreePath: "/a/topic" }, host)).toBe("/a/topic");
+});
+
 describe("promoteThreadTab", () => {
   it("swaps the main thread with a tab, keeping side chats and other surfaces where they were", () => {
     setup([
@@ -106,6 +118,8 @@ describe("promoteThreadTab", () => {
     store.openThread(main, ThreadId.make("side"));
     store.openThread(main, ThreadId.make("a"));
     store.openThread(main, ThreadId.make("b"));
+    store.openThread(ref("a"), main.threadId);
+    store.setMaximized(ref("a"), true);
 
     const target = promoteThreadTab(main, ThreadId.make("a"), { closeHost: false });
 
@@ -118,6 +132,7 @@ describe("promoteThreadTab", () => {
     expect(panel(ref("a"))).toMatchObject({
       isOpen: true,
       activeSurfaceId: threadTabSurfaceId(ThreadId.make("main")),
+      chatTabActive: true,
     });
   });
 
@@ -126,6 +141,7 @@ describe("promoteThreadTab", () => {
     const store = useRightPanelStore.getState();
     store.openThread(main, ThreadId.make("a"));
     store.openThread(main, ThreadId.make("b"));
+    store.openThread(ref("a"), main.threadId);
 
     promoteThreadTab(main, ThreadId.make("a"), { closeHost: true });
 
@@ -177,6 +193,14 @@ describe("openSubagentTab", () => {
 
     expect(panel(main)).toMatchObject({ isOpen: true, maximized: true, chatTabActive: true });
     expect(surfaceIds(main)).toEqual([threadTabSurfaceId(ThreadId.make("child"))]);
+
+    const store = useRightPanelStore.getState();
+    store.setMaximized(main, false);
+    store.open(main, "diff");
+    openSubagentTab(main, ThreadId.make("second"));
+    expect(panel(main).maximized).toBeUndefined();
+    expect(panel(main).activeSurfaceId).toBe("diff");
+    expect(surfaceIds(main)).toContain(threadTabSurfaceId(ThreadId.make("second")));
   });
 
   it("goes to the main thread while the parent is itself a tab there", () => {
@@ -243,6 +267,9 @@ describe("startSubagentThreadTabs", () => {
     emit("refs", [main, ref("child")]);
     expect(surfaceIds(main)).toEqual([]);
 
+    // A reconnect can remove a pending ref before its first shell ever arrives.
+    emit("refs", [main]);
+    emit("refs", [main, ref("child")]);
     mocks.shells.set(`${environmentId}:child`, child);
     emit(`shell:${environmentId}:child`, child);
 

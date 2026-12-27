@@ -1327,7 +1327,9 @@ function ChatTab(props: {
 export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
-  const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
+  const focusedSurface = props.chatTab?.active
+    ? undefined
+    : props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
   const browserProfiles = useBrowserDefaults().profiles;
   const { resolvedTheme } = useTheme();
@@ -1355,7 +1357,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     selection !== null &&
     props.open !== false &&
     selection.scope === props.selectionScope &&
-    selection.anchorId === props.activeSurfaceId &&
+    selection.anchorId === focusedSurface?.id &&
     anchorIndex >= 0 &&
     endIndex >= 0;
   if (selection !== null && !hasSelection) setSelection(null);
@@ -1715,10 +1717,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   // A newly active tab, or tabs that start overflowing, can sit outside the scrolled strip.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
   useEffect(() => {
-    if (!props.activeSurfaceId || !tabScrollState.hasOverflow) return;
+    if ((!props.activeSurfaceId && !props.chatTab?.active) || !tabScrollState.hasOverflow) return;
     const activeTab = tabListRef.current?.querySelector<HTMLElement>("[data-active-tab='true']");
     activeTab?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [props.activeSurfaceId, tabScrollState.hasOverflow]);
+  }, [props.activeSurfaceId, props.chatTab?.active, tabScrollState.hasOverflow]);
 
   const attachTabStrip = (strip: HTMLDivElement | null) => {
     const list = strip?.querySelector<HTMLDivElement>("[data-right-panel-tab-list]");

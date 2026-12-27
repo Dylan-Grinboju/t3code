@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 
 import { promoteThreadTab, threadTabSurfaces } from "../../lib/threadTabs";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
 import { useQuietThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -18,6 +19,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 export function MainThreadCloseButton(props: { readonly threadRef: ScopedThreadRef }) {
   const gt = useGT();
   const { threadRef } = props;
+  const view = useOwnerWindow();
   const navigate = useNavigate();
   const nextThreadId = useRightPanelStore((state) => {
     const panel = selectThreadRightPanelState(state.byThreadKey, threadRef);
@@ -27,7 +29,7 @@ export function MainThreadCloseButton(props: { readonly threadRef: ScopedThreadR
   const next = useQuietThreadShell(
     nextThreadId === null ? null : scopeThreadRef(threadRef.environmentId, nextThreadId),
   );
-  if (nextThreadId === null) return null;
+  if (view !== window || nextThreadId === null) return null;
   const close = () => {
     const target = promoteThreadTab(threadRef, nextThreadId, { closeHost: true });
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(target) });
