@@ -278,6 +278,13 @@ function tabScrollViewport(root: HTMLDivElement | null): HTMLDivElement | null {
   return root?.querySelector<HTMLDivElement>('[data-slot="scroll-area-viewport"]') ?? null;
 }
 
+function revealActiveTab(list: HTMLDivElement | null) {
+  list?.querySelector<HTMLElement>("[data-active-tab='true']")?.scrollIntoView({
+    block: "nearest",
+    inline: "nearest",
+  });
+}
+
 function previewTabIdOf(
   surface: RightPanelSurface,
   sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
@@ -1277,7 +1284,7 @@ function RightPanelTab(
       ref={setNodeRef}
       style={{ transform: translation, transition }}
       className={cn(
-        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+        "cursor-pointer group/tab relative isolate flex h-6 max-w-[min(9rem,var(--tab-width-limit))] shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
@@ -1312,7 +1319,7 @@ function ChatTab(props: {
       onClick={props.onActivate}
       onDoubleClick={props.onToggleMaximized}
       className={cn(
-        "cursor-pointer flex h-6 max-w-44 shrink-0 items-center gap-1.5 rounded-md pr-2 pl-2 text-xs",
+        "cursor-pointer flex h-6 max-w-[min(11rem,var(--tab-width-limit))] shrink-0 items-center gap-1.5 rounded-md pr-2 pl-2 text-xs",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
@@ -1345,6 +1352,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const [addSurfaceMenuOpen, setAddSurfaceMenuOpen] = useState(false);
   const [tabScrollState, setTabScrollState] = useState({
     hasOverflow: false,
+    scrollFade: false,
     canScrollLeft: false,
     canScrollRight: false,
   });
@@ -1378,6 +1386,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const updateTabScrollState = (viewport: HTMLDivElement, availableWidth: number) => {
     // The arrows take up space in the strip only while the tabs overflow.
     const hasOverflow = viewport.scrollWidth - availableWidth > TAB_SCROLL_EDGE_TOLERANCE;
+    // The largest tab (240px) needs to fit between both 24px scroll fades.
+    const scrollFade = viewport.clientWidth >= 288;
     const canScrollLeft = hasOverflow && viewport.scrollLeft > TAB_SCROLL_EDGE_TOLERANCE;
     const canScrollRight =
       hasOverflow &&
@@ -1385,12 +1395,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     setTabScrollState((current) => {
       if (
         current.hasOverflow === hasOverflow &&
+        current.scrollFade === scrollFade &&
         current.canScrollLeft === canScrollLeft &&
         current.canScrollRight === canScrollRight
       ) {
         return current;
       }
-      return { hasOverflow, canScrollLeft, canScrollRight };
+      return { hasOverflow, scrollFade, canScrollLeft, canScrollRight };
     });
   };
 
@@ -1399,7 +1410,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (!viewport) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     viewport.scrollBy({
-      left: direction * Math.max(120, viewport.clientWidth * 0.75),
+      left: direction * viewport.clientWidth * 0.75,
       behavior: reduceMotion ? "auto" : "smooth",
     });
   };
@@ -1718,10 +1729,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reveal the active tab after selection, a size change or the start of overflow.
   useEffect(() => {
     if ((!props.activeSurfaceId && !props.chatTab?.active) || !tabScrollState.hasOverflow) return;
-    const reveal = () => {
-      const activeTab = tabListRef.current?.querySelector<HTMLElement>("[data-active-tab='true']");
-      activeTab?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    };
+    const reveal = () => revealActiveTab(tabListRef.current);
     reveal();
     return subscribePanelTabSize(reveal);
   }, [props.activeSurfaceId, props.chatTab?.active, tabScrollState.hasOverflow]);
@@ -1751,7 +1759,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     const content = viewport.firstElementChild;
     const stopObserving = observeResize(
       content ? [strip, viewport, content] : [strip, viewport],
-      update,
+      (entries) => {
+        update();
+        if (
+          entries.some((entry) => entry.target === viewport) &&
+          viewport.scrollWidth > viewport.clientWidth
+        ) {
+          revealActiveTab(list);
+        }
+      },
     );
     viewport.addEventListener("scroll", update, { passive: true });
     viewport.addEventListener("wheel", handleWheel, { passive: false });
@@ -1810,11 +1826,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         )}
         data-right-panel-tabbar
       >
-        <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
+        {/* Measure against the strip including the arrows so showing them cannot resize tabs and toggle overflow. */}
+        <div
+          ref={attachTabStrip}
+          className="@container flex h-full min-w-0 flex-1 items-center gap-1 [--tab-width-limit:max(3rem,100cqi_-_4rem)]"
+        >
           <ScrollArea
             radius="none"
             hideScrollbars
-            scrollFade
+            scrollFade={tabScrollState.scrollFade}
             className="min-w-0 flex-1"
             data-drag-region-clipped-no-drag={
               ownsDesktopTitleBar && tabScrollState.hasOverflow ? "" : undefined
