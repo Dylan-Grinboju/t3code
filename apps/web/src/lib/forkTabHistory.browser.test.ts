@@ -63,6 +63,14 @@ describe("startTabHistory", () => {
     history.back();
     history.back();
     expect(history.location.pathname).toBe("/elsewhere");
+
+    localStorage.setItem("t3code:fork-tab-history", "false");
+    window.dispatchEvent(new StorageEvent("storage", { key: "t3code:fork-tab-history" }));
+    history.forward();
+    history.forward();
+    expect(shown()).toBeNull();
+    history.back();
+    expect(history.location.pathname).toBe("/elsewhere");
   });
 
   it("retraces only the pages visited since switching from chat, then goes forward again", async () => {

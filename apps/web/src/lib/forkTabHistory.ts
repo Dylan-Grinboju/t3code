@@ -81,18 +81,17 @@ function restorePanelTabView(
   view: PanelTabView,
 ): ThreadRightPanelState | null {
   if (current === undefined || shownTab(panelTabView(current)) === shownTab(view)) return null;
-  if (
-    view.activeSurfaceId !== null &&
-    !current.surfaces.some((surface) => surface.id === view.activeSurfaceId)
-  ) {
-    return null;
-  }
+  const selected = current.surfaces.find((surface) => surface.id === view.activeSurfaceId);
+  if (!selected && shownTab(view) !== null) return null;
   const { maximized: _maximized, chatTabActive: _chatTabActive, ...rest } = current;
   return {
     ...rest,
     isOpen: view.isOpen,
-    // Back to the chat keeps the panel's tab for when it reopens.
-    activeSurfaceId: view.activeSurfaceId ?? current.activeSurfaceId,
+    // The launcher has no selection. A hidden panel can keep its current tab if the old one closed.
+    activeSurfaceId:
+      view.isOpen && !view.chatTabActive
+        ? view.activeSurfaceId
+        : (selected?.id ?? current.activeSurfaceId),
     ...(view.maximized ? { maximized: true as const } : {}),
     ...(view.maximized && view.chatTabActive ? { chatTabActive: true as const } : {}),
   };
@@ -251,24 +250,22 @@ export function startTabHistory(router: AppRouter) {
     lastState = location.state;
     const delta = traversalDelta;
     traversalDelta = null;
-    if (!enabled) return;
+    if (departed === location.state) return;
     const back = action.type === "BACK" || (action.type === "GO" && delta === -1);
     if (!back && action.type !== "FORWARD" && !(action.type === "GO" && delta === 1)) return;
     const entry = back ? departed : location.state;
-    if (entry.forkBrowserPage) {
-      if (!browser?.traverse(entry.forkBrowserPage, back)) {
-        if (back) router.history.back();
-        else router.history.forward();
-      }
-      return;
-    }
+    if (enabled && entry.forkBrowserPage && browser?.traverse(entry.forkBrowserPage, back)) return;
     const step = entry.forkPanelTab;
-    if (step === undefined) return;
-    const restored = restorePanelTabView(
-      useRightPanelStore.getState().byThreadKey[step.threadKey],
-      back ? step.before : step.after,
-    );
-    if (restored === null) {
+    if (!step && !entry.forkBrowserPage) return;
+    // Turning history off leaves same-URL steps in the stack. Skip them like closed tabs.
+    const restored =
+      enabled && step
+        ? restorePanelTabView(
+            useRightPanelStore.getState().byThreadKey[step.threadKey],
+            back ? step.before : step.after,
+          )
+        : null;
+    if (!step || restored === null) {
       if (back) router.history.back();
       else router.history.forward();
       return;
