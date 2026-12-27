@@ -1,5 +1,6 @@
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, MessagesSquareIcon, WorkflowIcon } from "lucide-react";
+import { use } from "react";
 import { cn } from "../../lib/utils";
 import { Link } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -15,14 +16,17 @@ import {
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { ThreadRelationshipsPanel } from "../chat/ThreadRelationshipsControl";
+import { PopupActionsProvider } from "../ui/open-popups";
 import { BOT_RELATIONSHIP_LABELS, botCreatedConversations, botStatus } from "./botPresentation";
 
 function WorkConversation({
   threadRef,
   fallbackTitle,
+  onNavigate,
 }: {
   threadRef: ScopedThreadRef;
   fallbackTitle: string;
+  onNavigate: () => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -36,6 +40,7 @@ function WorkConversation({
   return (
     <Link
       to="/$environmentId/$threadId"
+      onClick={onNavigate}
       params={buildThreadRouteParams(threadRef)}
       className="group flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-sm hover:border-border hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-safe:transition-colors"
     >
@@ -64,6 +69,8 @@ function WorkConversation({
 export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
   const messages = useMessages();
+  const popup = use(PopupActionsProvider);
+  const closeWork = () => popup?.current?.close();
   const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
   const hidden = useHiddenThreadKeys();
   const refs = useThreadRefs();
@@ -103,6 +110,7 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
               key={threadId}
               threadRef={scopeThreadRef(threadRef.environmentId, threadId)}
               fallbackTitle={title}
+              onNavigate={closeWork}
             />
           ))}
         </div>
@@ -122,6 +130,7 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
       <ThreadRelationshipsPanel
         environmentId={threadRef.environmentId}
         threadId={threadRef.threadId}
+        onNavigate={closeWork}
         omittedThreadKeys={archivedThreadKeys}
         showLineage
         showSideChats

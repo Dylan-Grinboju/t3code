@@ -339,6 +339,7 @@ const selectShellTitle = (shell: { readonly title: string } | null) =>
  */
 function RemoteSubagentRow(props: {
   readonly agent: RemoteSubagent;
+  readonly onNavigate: (() => void) | undefined;
   /** The thread that delegated the task; its environment holds the link and its panel shows the read. */
   readonly parentRef: ScopedThreadRef;
   readonly provider: ServerProvider | undefined;
@@ -382,7 +383,15 @@ function RemoteSubagentRow(props: {
               size="sm"
               variant="ghost"
               part="row"
-              {...(opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : {})}
+              {...(opener
+                ? trigger(
+                    (intent) => {
+                      props.onNavigate?.();
+                      opener.open(intent);
+                    },
+                    { panel: opener.mode === "linked" },
+                  )
+                : {})}
             />
           }
         >
@@ -552,6 +561,7 @@ function DelegatedFromRow(props: {
 export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly onNavigate?: () => void;
   readonly omitBotWorkers?: boolean;
   readonly omittedThreadKeys?: ReadonlySet<string>;
   readonly showLineage: boolean;
@@ -599,6 +609,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     return panel.isOpen && panel.activeSurfaceId === "subagents";
   });
   const toggleSubagents = () => {
+    props.onNavigate?.();
     const panels = useRightPanelStore.getState();
     if (subagentsOpen) {
       panels.setMaximized(rightPanelHostRef(ref), false);
@@ -863,6 +874,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       view !== window,
     );
     if (routeRef.threadId === ref.threadId) return;
+    props.onNavigate?.();
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(routeRef),
@@ -871,6 +883,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
 
   // A subagent or side chat of this thread opens beside it or in its place, as the click asks.
   const openSideThreadRow = (threadId: ThreadId, intent: SideThreadOpenIntent) => {
+    props.onNavigate?.();
     openSideThread({
       threadRef: scopeThreadRef(props.environmentId, threadId),
       panelRef: ref,
@@ -1333,6 +1346,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                     <RemoteSubagentRow
                       key={row.remote.id}
                       agent={row.remote}
+                      onNavigate={props.onNavigate}
                       parentRef={ref}
                       // Its provider instance belongs to the environment it runs in.
                       provider={providersByEnvironment
