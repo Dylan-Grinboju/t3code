@@ -1,8 +1,10 @@
+import * as NodePath from "@effect/platform-node/NodePath";
 import { describe, expect, it } from "@effect/vitest";
 import { DesktopBrowserEvent } from "@t3tools/contracts/desktopBrowser";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -13,6 +15,7 @@ import { vi } from "vite-plus/test";
 import * as DesktopBrowserHost from "./DesktopBrowserHost.ts";
 
 const decodeEvent = Schema.decodeUnknownSync(Schema.fromJsonString(DesktopBrowserEvent));
+const nativePath = Path.Path.pipe(Effect.provide(NodePath.layer));
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodeCdpReply = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ id: Schema.Number })),
@@ -982,7 +985,8 @@ describe("DesktopBrowserHost", () => {
       debuggee.emit("Page.downloadWillBegin", { guid: "guid-1", suggestedFilename: "r.csv" });
       expect(host.placeDownload(makeDebuggee().tab.webContents, item)).toBe(false);
       expect(host.placeDownload(debuggee.tab.webContents, item)).toBe(true);
-      expect(paths).toEqual(["/srv/downloads/guid-1"]);
+      const path = yield* nativePath;
+      expect(paths).toEqual([path.normalize("/srv/downloads/guid-1")]);
       expect(host.placeDownload(debuggee.tab.webContents, item)).toBe(false);
     }),
   );
@@ -999,6 +1003,7 @@ describe("DesktopBrowserHost", () => {
         yield* enableDownloadEvents(host, replies);
 
         const copied = yield* Deferred.make<void>();
+        const copy = vi.fn(() => Deferred.await(copied));
         let savePath = "";
         const item = Object.assign(new NodeEvents.EventEmitter(), {
           setSavePath: (path: string) => {
@@ -1012,10 +1017,7 @@ describe("DesktopBrowserHost", () => {
           host.placeDownload(
             debuggee.tab.webContents,
             item as unknown as Electron.DownloadItem,
-            (source, name) => {
-              expect([source, name]).toEqual(["/srv/downloads/human", "r.csv"]);
-              return Deferred.await(copied);
-            },
+            copy,
           ),
         ).toBe(true);
 
@@ -1036,6 +1038,11 @@ describe("DesktopBrowserHost", () => {
         const progress = (params: typeof completed) =>
           encodeJson({ method: "Browser.downloadProgress", params });
         yield* settle;
+        const path = yield* nativePath;
+        expect(copy).toHaveBeenCalledExactlyOnceWith(
+          path.normalize("/srv/downloads/human"),
+          "r.csv",
+        );
         expect(downloads).toEqual([progress(agent)]);
         yield* Deferred.succeed(copied, undefined);
         yield* settle;
