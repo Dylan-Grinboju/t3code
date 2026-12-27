@@ -281,6 +281,20 @@ export const isListedThreadLineage = (lineage: OrchestrationV2AppThreadLineage):
   lineage.attached !== true &&
   lineage.workflowStep !== true;
 
+export function canBeThreadBot(thread: {
+  readonly lineage: OrchestrationV2AppThreadLineage;
+  readonly delegatedFrom?: OrchestrationV2DelegatedFrom | null | undefined;
+}): boolean {
+  return thread.delegatedFrom == null && isListedThreadLineage(thread.lineage);
+}
+
+// Older workers could inherit their parent's bot settings. Ignore them even after the worker finishes.
+export function threadBotOf(
+  thread: Pick<OrchestrationV2AppThread, "lineage" | "delegatedFrom" | "bot">,
+) {
+  return thread.bot && canBeThreadBot(thread) ? thread.bot : null;
+}
+
 export const OrchestrationV2ContextTransferType = Schema.Literals([
   "fork",
   "provider_handoff",

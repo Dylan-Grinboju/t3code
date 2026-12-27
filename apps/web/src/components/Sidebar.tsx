@@ -204,6 +204,7 @@ import {
   buildDraftActionMenuItems,
   buildGroupMenuItems,
   buildSidebarThreadMenuItems,
+  threadBotAction,
   canMarkLatestRunUnread,
   joinMenuGroups,
   isThreadTriageAction,
@@ -3453,7 +3454,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   threadRef.environmentId,
                   AuthOrchestrationOperateScope,
                 ),
-                isBot: thread.bot != null,
+                botAction: threadBotAction(thread),
                 canOpenInTab: canOpenAsThreadTab(routeThreadRef, threadRef),
                 canTriage: threadTriagePermitted(threadRef.environmentId),
                 ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)

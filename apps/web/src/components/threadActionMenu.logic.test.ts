@@ -10,6 +10,7 @@ import {
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,
+  botAction: "create",
   branch: null,
   isPinned: false,
   isSettled: false,

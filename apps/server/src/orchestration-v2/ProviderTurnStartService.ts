@@ -18,6 +18,7 @@ import {
   idleCompactionOf,
   isCompactionCommandMessage,
   isDelegatedAppThread,
+  threadBotOf,
   isDeliveredProviderTurn,
   parseGoalCommand,
   type OrchestrationV2DomainEvent,
@@ -3149,13 +3150,14 @@ export const layer: Layer.Layer<
             (hasFullSummary || isForkHistoryOfRewoundRun(handoff)) && !deliveredToTarget(handoff),
         );
       };
+      const bot = threadBotOf(projection.thread);
       const carriesPendingContext =
         effectiveHandoffs.length > 0 ||
         retryHandoff.handoffs.length > 0 ||
         pendingAttachments(retryHandoff).length > 0 ||
         sideChatHandoffForThread(loadedProviderThread) !== undefined ||
         turnContext !== "" ||
-        projection.thread.bot != null ||
+        bot != null ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
       if (
@@ -3473,7 +3475,7 @@ export const layer: Layer.Layer<
             turnContext,
             compact || goalCommand || (turnInput.resume && session.resumeTurn !== undefined)
               ? ""
-              : botTurnContext(projection.thread.bot),
+              : botTurnContext(bot),
           ]
             .filter((part) => part !== "")
             .join("\n\n");

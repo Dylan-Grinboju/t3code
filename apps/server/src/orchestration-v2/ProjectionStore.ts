@@ -280,6 +280,7 @@ export type ProjectionThreadPullRequests = Pick<
 export type ProjectionSettlementCandidate = Pick<
   OrchestrationV2ThreadShell,
   | "bot"
+  | "delegatedFrom"
   | "id"
   | "projectId"
   | "branch"
@@ -13808,6 +13809,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               )
               AND ${indexedField("$.pinnedAt")} IS NULL
               AND json_extract(t.payload_json, '$.autoSettleDisabledAt') IS NULL
+              -- Match canBeThreadBot before the sweep strips bot settings. Older workers may have inherited them.
+              AND (
+                json_type(t.payload_json, '$.bot') IS NOT 'object'
+                OR ${indexedField("$.lineage.relationshipToParent")} = 'subagent'
+                OR ${indexedField("$.delegatedFrom.threadId")} IS NOT NULL
+                OR ${indexedField("$.lineage.sideChat")} = 1
+                OR ${indexedField("$.lineage.attached")} = 1
+                OR ${indexedField("$.lineage.workflowStep")} = 1
+              )
               AND (
                 ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'
                 OR NOT EXISTS (

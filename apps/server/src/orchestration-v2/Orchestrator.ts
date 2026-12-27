@@ -57,7 +57,9 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
+  canBeThreadBot,
   isListedThreadLineage,
+  threadBotOf,
   sameThreadGroup,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
@@ -5637,11 +5639,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     if (
       command.type === "thread.metadata.update" &&
+      command.bot != null &&
+      !canBeThreadBot(thread)
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Only a top-level thread can be a bot.",
+      });
+    }
+    if (
+      command.type === "thread.metadata.update" &&
       command.reviewMarker &&
-      (!thread.bot ||
-        thread.archivedAt !== null ||
-        thread.delegatedFrom ||
-        !isListedThreadLineage(thread.lineage))
+      (!threadBotOf(thread) || thread.archivedAt !== null || command.bot === null)
     ) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
@@ -6454,11 +6464,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                     snooze: command.limitRecovery.snooze ?? previousRecovery?.snooze ?? false,
                     requestId: command.commandId,
                   };
+          const resetReviews = command.bot !== undefined && (!thread.bot || command.bot === null);
           return {
             ...thread,
             ...(command.title === undefined ? {} : { title: command.title, titleRenamed: true }),
             ...(command.bot === undefined ? {} : { bot: command.bot }),
-            ...(command.bot === null && thread.waitingReviews?.length
+            ...(resetReviews && thread.waitingReviews?.length
               ? { waitingReviews: [] }
               : command.reviewMarker
                 ? {
@@ -9363,7 +9374,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       dispatchMode = { type: "queue_after_active" };
     }
-    const bot = projection.thread.bot;
+    const bot = threadBotOf(projection.thread);
     let botRotation = false;
     if (
       bot != null &&
@@ -19292,6 +19303,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ),
           );
         if (
+          threadBotOf(thread) !== null ||
           thread.settledOverride === "settled" ||
           (thread.settledOverride === "active" &&
             (command.settledAt === undefined ||

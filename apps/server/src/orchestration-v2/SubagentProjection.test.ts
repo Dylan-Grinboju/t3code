@@ -94,6 +94,9 @@ it("resets a subagent child's snooze, title job and remote delegation but keeps 
       statePath: "/state/reviews.sqlite",
       freshAfterTurns: 12,
     },
+    waitingReviews: [
+      { url: "https://github.com/acme/app/pull/42", head: "a".repeat(40), title: "Review" },
+    ],
     titleRegeneration: { requestId: CommandId.make("command:parent-title"), startedAt: snoozedAt },
     delegatedFrom: {
       environmentId: EnvironmentId.make("linked-environment"),
@@ -117,6 +120,7 @@ it("resets a subagent child's snooze, title job and remote delegation but keeps 
   });
 
   assert.isNull(childThread.bot);
+  assert.isUndefined(childThread.waitingReviews);
   assert.isNull(childThread.snoozedUntil);
   assert.isNull(childThread.snoozedAt);
   assert.isNull(childThread.titleRegeneration);

@@ -47,6 +47,12 @@ const now = DateTime.makeUnsafe("2026-09-04T12:00:00Z");
 const old = DateTime.subtract(now, { days: 10 });
 const providerInstanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId: providerInstanceId, model: "test-model" };
+const bot = {
+  objective: "Manage reviews",
+  skillPath: "/skills/reviews/SKILL.md",
+  statePath: "/work/reviews",
+  freshAfterTurns: 0,
+};
 
 const createThread = Effect.fn(function* (
   name: string,
@@ -727,6 +733,7 @@ it.effect("sql: a native subagent that went idle after reporting back can settle
     const store = yield* ProjectionStore.ProjectionStoreV2;
     const parent = yield* createThread("native-idle-parent");
     const child = yield* createThread("native-idle-child", {
+      bot,
       lineage: { parentThreadId: parent, relationshipToParent: "subagent", rootThreadId: parent },
     });
     const ids = () =>
@@ -775,6 +782,8 @@ it.effect("sql: settlement candidate sweep walks active shell index without temp
     yield* createThread("archived-thread", { archivedAt: old });
     yield* createThread("settled-thread", { settledOverride: "settled", settledAt: old });
     yield* createThread("pinned-thread", { pinnedAt: old });
+    const botId = yield* createThread("persistent-bot", { bot });
+    yield* createRun(botId);
     const older = yield* createThread("eligible-older", { updatedAt: old });
     const newer = yield* createThread("eligible-newer", { updatedAt: now });
 
@@ -825,5 +834,16 @@ it.effect("sql: settlement candidate sweep walks active shell index without temp
       single.map((thread) => thread.id),
       [newer],
     );
+    statements.length = 0;
+    const writes = sql`SELECT total_changes() AS writes`;
+    const before = yield* writes;
+    const checkBot = store.getSettlementCandidates(botId).pipe(Effect.withTracer(tracer));
+    assert.deepEqual(yield* checkBot, []);
+    assert.deepEqual(yield* checkBot, []);
+    assert.lengthOf(
+      statements.filter((query) => /^\s*SELECT\b/i.test(query)),
+      2,
+    );
+    assert.deepEqual(yield* writes, before);
   }).pipe(Effect.provide(layerSql)),
 );

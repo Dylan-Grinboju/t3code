@@ -1,6 +1,8 @@
 import { expect, it } from "vite-plus/test";
+import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { makeThreadFixture } from "../../test-fixtures";
+import { threadBotAction } from "../threadActionMenu.logic";
 import { botStatus, visibleBots } from "./botPresentation";
 
 const bot = {
@@ -50,6 +52,24 @@ it("keeps bots visible across task states, excludes archived bots, and orders by
   const threads = [reviews, archived, makeThreadFixture(), chief, worker, remoteWorker, sideChat];
   expect(visibleBots(threads)).toEqual([chief, reviews]);
   expect(visibleBots([{ ...chief, bot: null }])).toEqual([]);
+  for (const child of [worker, remoteWorker, sideChat]) {
+    const historical = presentThreadShell(child.environmentId, {
+      ...child.source,
+      lineage: child.lineage,
+      ...(child.delegatedFrom ? { delegatedFrom: child.delegatedFrom } : {}),
+      bot,
+      waitingReviews: [
+        { url: "https://github.com/acme/app/pull/42", head: "a".repeat(40), title: "Review" },
+      ],
+    });
+    expect(historical.bot).toBeNull();
+    expect(historical.waitingReviews).toBeUndefined();
+    expect(threadBotAction(historical)).toBeNull();
+  }
+  expect(threadBotAction(chief)).toBe("settings");
+  expect(
+    threadBotAction({ ...sideChat, bot: null, lineage: { ...sideChat.lineage, sideChat: false } }),
+  ).toBe("create");
 });
 
 it("surfaces required user actions before working status", () => {
@@ -73,6 +93,14 @@ it("surfaces required user actions before working status", () => {
       pendingBackgroundTasks: [{ taskId: "watch", kind: "monitor", awaited: true }],
     }),
   ).toMatchObject({ needsYou: false, label: "Waiting" });
+  expect(
+    botStatus({
+      ...thread,
+      hasPendingApprovals: false,
+      hasPendingUserInput: true,
+      pendingBackgroundTasks: [{ taskId: "watch", kind: "monitor", needsUserAction: true }],
+    }),
+  ).toMatchObject({ needsYou: true, label: "Needs you" });
   expect(
     botStatus({
       ...thread,

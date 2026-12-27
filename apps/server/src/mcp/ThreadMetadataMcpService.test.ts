@@ -29,7 +29,8 @@ const settings = {
   statePath: "~/work.sqlite",
 };
 
-function harness(relationshipToParent: "subagent" | null, currentBot: ThreadBot | null = null) {
+function harness(kind: "subagent" | "remote" | null, currentBot: ThreadBot | null = null) {
+  const relationshipToParent = kind === "subagent" ? kind : null;
   const commands: Array<OrchestrationV2ServerCommand> = [];
   const shell = (bot: ThreadBot | null) =>
     ({
@@ -37,6 +38,14 @@ function harness(relationshipToParent: "subagent" | null, currentBot: ThreadBot 
       title: "Front desk",
       deletedAt: null,
       bot,
+      delegatedFrom:
+        kind === "remote"
+          ? {
+              environmentId: EnvironmentId.make("remote"),
+              threadId: ThreadId.make("parent"),
+              title: "Parent",
+            }
+          : undefined,
       updatedAt: DateTime.makeUnsafe(0),
       lineage: {
         parentThreadId: relationshipToParent === null ? null : ThreadId.make("thread:parent"),
@@ -104,9 +113,9 @@ it.effect("makes a top-level thread a bot and returns it to a normal thread", ()
   }),
 );
 
-it.effect("refuses to make a worker a bot", () =>
+it.effect.each(["subagent", "remote"] as const)("refuses to make a %s worker a bot", (kind) =>
   Effect.gen(function* () {
-    const { commands, update } = harness("subagent");
+    const { commands, update } = harness(kind);
     const failure = yield* Effect.flip(update({ threadId, action: "set_bot", bot: settings }));
     assert.equal(failure.code, "invalid_request");
     assert.equal(commands.length, 0);

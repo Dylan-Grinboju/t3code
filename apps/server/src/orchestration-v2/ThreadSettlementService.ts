@@ -9,6 +9,7 @@ import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import { CommandId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isDelegatedAppThread,
+  threadBotOf,
   isOrchestrationV2WorkActive,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
@@ -252,7 +253,11 @@ export function isAutoSettlementCandidate(
   ) {
     return false;
   }
-  if (thread.bot != null || thread.pinnedAt != null || thread.autoSettleDisabledAt != null)
+  if (
+    threadBotOf(thread) !== null ||
+    thread.pinnedAt != null ||
+    thread.autoSettleDisabledAt != null
+  )
     return false;
   if (thread.pendingRuntimeRequest !== null) return false;
   // A guest is waiting on the owner; settling would hide the Request.
