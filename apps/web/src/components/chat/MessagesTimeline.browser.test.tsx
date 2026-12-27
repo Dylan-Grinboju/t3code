@@ -3200,20 +3200,22 @@ it("selects only the latest turn’s editable drafts and sends their current tex
   const older = RunId.make("older");
   const latest = RunId.make("latest");
   const send = vi.fn(async () => {});
-  const reply = (id: string, runId: RunId, position: number, ...bodies: string[]): Entry =>
+  const drafts = (...bodies: string[]) =>
+    bodies.map((body) => `\`\`\`draft Team\n${body}\n\`\`\``).join("\n\n");
+  const reply = (id: string, runId: RunId, position: number, text: string): Entry =>
     ({
-      ...message(
-        bodies.map((body) => `\`\`\`draft Team\n${body}\n\`\`\``).join("\n\n"),
-        { role: "assistant", runId },
-        id,
-      ),
+      ...message(text, { role: "assistant", runId }, id),
       projectedItem: v2Item("assistant_message", { id, runId, phase: "final_answer" }, position),
     }) as Entry;
   await using screen = await renderTimeline(
     [
-      reply("old", older, 1, "Old one", "Old two"),
-      reply("a", latest, 2, "First"),
-      reply("b", latest, 3, "Second", "Third", "Fourth"),
+      reply("old", older, 1, drafts("Old one", "Old two")),
+      reply("a", latest, 2, "1. ```draft Team\n   First\n   ```"),
+      // The first draft is outside the virtual list's draw buffer when the last one is visible.
+      ...Array.from({ length: 80 }, (_, i) =>
+        reply(`other-${i}`, latest, 3 + i, `Other message ${i}`),
+      ),
+      reply("b", latest, 83, drafts("Second", "Third", "Fourth")),
     ],
     {
       canOperateThread: true,
@@ -3227,6 +3229,8 @@ it("selects only the latest turn’s editable drafts and sends their current tex
     },
   );
   const editors = page.getByRole("textbox", { name: "Draft text" });
+  await expect.element(page.getByText("Other message 79")).toBeVisible();
+  expect(screen.container.querySelectorAll("textarea")).toHaveLength(6);
   await editors.nth(2).fill("Revised first");
   await editors.nth(4).fill(" ");
   await screen.getByRole("button", { name: "Discard", exact: true }).nth(5).click();
@@ -3237,6 +3241,45 @@ it("selects only the latest turn’s editable drafts and sends their current tex
     expect.stringMatching(/Revised first[\s\S]*Second/),
     true,
   );
+});
+
+it("addresses one of two identical draft fences after streaming", async () => {
+  const runId = RunId.make("latest");
+  const send = vi.fn(async () => {});
+  const props = baseProps();
+  const timeline = (streaming: boolean, routeThreadKey = props.routeThreadKey) => (
+    <MessagesTimeline
+      {...props}
+      routeThreadKey={routeThreadKey}
+      timelineEntries={[
+        message(
+          "Two versions:\n\n```draft Team\nFirst\n```\n\n```draft Team\nFirst\n```",
+          { role: "assistant", runId, streaming },
+          "draft-stream",
+        ),
+      ]}
+      canOperateThread
+      onSendAppMessage={send}
+      latestRun={{ runId, status: "completed", startedAt: CREATED_AT, completedAt: CREATED_AT }}
+    />
+  );
+  await using screen = await renderElement(timeline(true));
+  await expect.element(page.getByText("Two versions:")).toBeVisible();
+  await screen.rerender(timeline(false));
+  const editors = page.getByRole("textbox", { name: "Draft text" });
+  await editors.nth(1).fill("Revised");
+  await page.getByRole("checkbox", { name: "Select draft for Team" }).nth(1).click();
+  expect(screen.buttons("Send selected (1)")).toHaveLength(1);
+  await screen.rerender(timeline(false, "environment-local:forked"));
+  await expect.element(editors.nth(1)).toHaveValue("First");
+  await screen.rerender(timeline(false));
+  await expect.element(editors.nth(1)).toHaveValue("Revised");
+  await screen.getByRole("button", { name: "Send", exact: true }).nth(1).click();
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/Draft \w+\. Target: Team[\s\S]*Revised/),
+    true,
+  );
+  await expect.element(editors).toHaveValue("First");
 });
 
 it("captures rendered opening text when replying to a formatted response in a thread pop-out", async () => {

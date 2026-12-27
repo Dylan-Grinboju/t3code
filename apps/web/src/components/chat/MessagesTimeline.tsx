@@ -136,7 +136,7 @@ import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
-import { ForkDraftTurn } from "./ForkDraftCardScope";
+import { ForkDraftTurn, latestDraftRowKeys } from "./ForkDraftCardScope";
 import { TimelineMinimap } from "./TimelineMinimap";
 import {
   type TimelineRowSharedState,
@@ -1005,9 +1005,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // last messages mounted lets heading navigation wrap to either end.
   const firstMessageRow = rows.find(isMessageRow);
   const lastMessageRow = rows.findLast(isMessageRow);
+  const draftRowKeys =
+    canOperateThread && onSendAppMessage ? latestDraftRowKeys(rows, latestRun?.runId) : [];
   const alwaysRenderKeys = [
     ...(firstMessageRow ? [firstMessageRow.id] : []),
     ...(lastMessageRow && lastMessageRow !== firstMessageRow ? [lastMessageRow.id] : []),
+    ...draftRowKeys.filter((key) => key !== firstMessageRow?.id && key !== lastMessageRow?.id),
     ...(citationAlwaysRender?.keys ?? []),
     ...(fullscreenAppRowId === null ? [] : [fullscreenAppRowId]),
     ...new Set(

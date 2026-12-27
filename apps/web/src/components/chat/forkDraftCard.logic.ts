@@ -60,10 +60,6 @@ function formatDraft(preamble: string, label: string | null, body: string): stri
   return `${heading}\n\n${fence}\n${text}\n${fence}`;
 }
 
-export function buildDraftSendText(label: string | null, body: string): string {
-  return formatDraft(SEND_PREAMBLE, label, body);
-}
-
 export interface SelectedDraft extends DraftFence {
   readonly original: string;
   readonly position?: number;
@@ -92,6 +88,7 @@ function findBatchBody(text: string, id: string, label: string | null): string |
   return null;
 }
 
+// Older single sends omitted the draft id. Only those messages need the label fallback.
 export function parseDraftSendText(
   text: string,
 ): { readonly label: string | null; readonly body: string } | null {

@@ -5,22 +5,28 @@ import { CheckIcon, PencilLineIcon } from "lucide-react";
 import { createContext, type ReactNode, use, useRef, useState } from "react";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { LRUCache } from "../../lib/lruCache";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Textarea } from "../ui/textarea";
 import { type SelectedDraft, normalizeDraftText } from "./forkDraftCard.logic";
 
+export interface MountedDraft extends SelectedDraft {
+  readonly markSent: (body: string) => void;
+}
+
 export interface DraftCardScope {
   readonly messageId: string;
+  readonly threadKey: string;
   readonly multiple: boolean;
   readonly latest: boolean;
   readonly showBatch: boolean;
   readonly toggleAll: (() => void) | null;
   readonly allSelected: boolean;
-  readonly mount: (draft: SelectedDraft) => () => void;
+  readonly mount: (draft: MountedDraft) => () => void;
   readonly streaming: boolean;
-  readonly send: ((draft?: SelectedDraft) => void) | null;
+  readonly send: ((draft?: MountedDraft) => void) | null;
   readonly selected: readonly SelectedDraft[];
   readonly select: (draft: SelectedDraft, checked: boolean) => void;
   readonly sending: boolean;
@@ -29,7 +35,9 @@ export interface DraftCardScope {
 
 export const DraftCardScopeContext = createContext<DraftCardScope | null>(null);
 
-const discardedDrafts = new Set<string>();
+// Virtualized messages remount as you scroll, including drafts from older turns.
+type LocalDraft = { text: string; status: "editing" | "discarded" | "sent" };
+const localDrafts = new LRUCache<LocalDraft>(256, 2 * 1024 * 1024);
 
 export function ForkDraftCardFence({
   label,
@@ -49,18 +57,29 @@ export function ForkDraftCardFence({
   const id = (
     Hash.string(JSON.stringify([scope.messageId, offset, label, original])) >>> 0
   ).toString(36);
+  const editKey = `${scope.threadKey}:${id}`;
   return (
-    <DraftCard key={id} id={id} offset={offset} scope={scope} label={label} original={original} />
+    <DraftCard
+      key={editKey}
+      editKey={editKey}
+      id={id}
+      offset={offset}
+      scope={scope}
+      label={label}
+      original={original}
+    />
   );
 }
 
 function DraftCard({
+  editKey,
   id,
   offset,
   scope,
   label,
   original,
 }: {
+  editKey: string;
   id: string;
   offset: number;
   scope: DraftCardScope;
@@ -69,9 +88,14 @@ function DraftCard({
 }) {
   const gt = useGT();
   const selected = scope.selected.find((draft) => draft.id === id);
-  const [text, setText] = useState(selected?.body ?? original);
-  const [discarded, setDiscarded] = useState(() => discardedDrafts.has(id));
-  const sent = scope.sentText({ id, label, original });
+  const [{ text, status }, setDraft] = useState<LocalDraft>(
+    () => localDrafts.get(editKey) ?? { text: selected?.body ?? original, status: "editing" },
+  );
+  const remember = (next: LocalDraft) => {
+    localDrafts.set(editKey, next, 2 * (editKey.length + next.text.length));
+    setDraft(next);
+  };
+  const sent = status === "sent" ? text : scope.sentText({ id, label, original });
   const sending = scope.sending;
   const edited = text !== original;
   const mac = isMacPlatform(navigator.platform);
@@ -83,12 +107,19 @@ function DraftCard({
     if (root?.contains(root.ownerDocument.activeElement)) root.focus({ preventScroll: true });
   };
 
-  const draft = { id, label, body, offset, original };
+  const draft: MountedDraft = {
+    id,
+    label,
+    body,
+    offset,
+    original,
+    markSent: (value) => remember({ text: value, status: "sent" }),
+  };
   const register = useStableCallback((element: HTMLDivElement | null) => {
     if (element) return scope.mount(draft);
   });
   const edit = (value: string) => {
-    setText(value);
+    remember({ text: value, status: "editing" });
     scope.select({ ...draft, body: normalizeDraftText(value) }, Boolean(selected));
   };
   const send = () => {
@@ -97,15 +128,13 @@ function DraftCard({
     scope.send(draft);
   };
   const setDiscardedState = (next: boolean) => {
-    if (next) discardedDrafts.add(id);
-    else discardedDrafts.delete(id);
     keepFocus();
-    setDiscarded(next);
+    remember({ text, status: next ? "discarded" : "editing" });
   };
 
   return (
     <div ref={rootRef} tabIndex={-1} className="outline-none">
-      {discarded && sent === null ? (
+      {status === "discarded" && sent === null ? (
         <div className="my-[0.65rem] flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-1 text-xs text-muted-foreground">
           <span className="min-w-0 flex-1 truncate">
             {label === null ? gt`Discarded draft` : gt`Discarded draft · ${{ label }}`}

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { wordsHast } from "../../markdown/wordsHast";
 import {
   buildDraftBatchText,
-  buildDraftSendText,
   findSentDraftText,
   parseDraftFence,
   parseDraftSendText,
@@ -64,17 +63,16 @@ describe("parseDraftFence", () => {
 });
 
 describe("draft send text", () => {
-  it("round-trips the label and body, fencing past backticks in the body", () => {
-    const body = "Use ```ts fences``` here\n";
-    const text = buildDraftSendText("Slack · #ssi-team", body);
-    expect(text).toBe(
-      "Post this draft exactly as written, with no changes. Target: Slack · #ssi-team\n\n````\nUse ```ts fences``` here\n````",
-    );
+  it("reads older single sends, including fenced text and unlabeled drafts", () => {
+    const text =
+      "Post this draft exactly as written, with no changes. Target: Slack · #ssi-team\n\n````\nUse ```ts fences``` here\n````";
     expect(parseDraftSendText(text)).toEqual({
       label: "Slack · #ssi-team",
       body: "Use ```ts fences``` here",
     });
-    expect(parseDraftSendText(buildDraftSendText(null, "Hi"))).toEqual({ label: null, body: "Hi" });
+    expect(
+      parseDraftSendText("Post this draft exactly as written, with no changes.\n\n```\nHi\n```"),
+    ).toEqual({ label: null, body: "Hi" });
     expect(parseDraftSendText("Post this draft please")).toBeNull();
   });
 
@@ -101,8 +99,8 @@ describe("draft send text", () => {
   it("matches a later send by its exact text, then by label when the label is unique", () => {
     const later = [
       "unrelated",
-      buildDraftSendText("Slack", "Edited reply"),
-      buildDraftSendText("GitHub", "Approving."),
+      "Post this draft exactly as written, with no changes. Target: Slack\n\n```\nEdited reply\n```",
+      "Post this draft exactly as written, with no changes. Target: GitHub\n\n```\nApproving.\n```",
     ];
     const find = (label: string, original: string, sameLabelCount = 1) =>
       findSentDraftText({ id: "abc", label, original, sameLabelCount, laterUserTexts: later });
