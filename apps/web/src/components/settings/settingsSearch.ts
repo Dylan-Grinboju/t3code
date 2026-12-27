@@ -83,6 +83,7 @@ export interface SettingsSearchItem {
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
+  readonly requiresYosiGroupImport?: boolean;
 }
 
 export interface SettingsSearchAvailability {
@@ -93,6 +94,7 @@ export interface SettingsSearchAvailability {
   readonly canManageLocalBackend: boolean;
   readonly isWslSettingsRowVisible: boolean;
   readonly hasThreadAutoSettlement: boolean;
+  readonly hasPendingYosiGroupImport?: boolean;
   readonly managedTunnelActive?: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
@@ -463,7 +465,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "fork-thread-duration",
     title: msg("Thread animation duration"),
     to: "/settings/fork",
-    searchTerms: ["animation speed override timer appearance panel timing"],
+    searchTerms: ["animation speed override timer timing"],
   },
   {
     id: "fork-type-to-cite",
@@ -511,6 +513,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "yosi-group-import",
     title: msg("Import Yosi groups"),
     to: "/settings/fork",
+    requiresYosiGroupImport: true,
     searchTerms: ["yosi groups migrate migration legacy thread folders"],
   },
   {
@@ -567,6 +570,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "panel-animations",
     title: msg("Panel animations"),
     to: "/settings/appearance",
+    searchTerms: [msg("Panel animation duration"), "speed timing"],
   },
   {
     id: "environment-identification",
@@ -2102,6 +2106,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
+      (!item.requiresYosiGroupImport || availability.hasPendingYosiGroupImport === true) &&
       (!item.managedTunnelOnly || availability.managedTunnelActive === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.fastWorktreeCheckoutOnly ||

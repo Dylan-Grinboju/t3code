@@ -2,7 +2,6 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
-import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentsWithScope } from "../../state/session";
@@ -12,42 +11,15 @@ import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import {
-  LegacyYosiGroups,
-  YosiImportProgress,
-  legacyYosiGroupsKey,
-  pendingYosiMemberships,
-  planYosiGroupImport,
-  yosiImportProgressKey,
-} from "./yosiGroupImport";
-
-const NO_GROUPS: typeof LegacyYosiGroups.Type = [];
-const NO_PROGRESS: typeof YosiImportProgress.Type = [];
+import { planYosiGroupImport, useYosiGroupImport } from "./yosiGroupImport";
 
 export function YosiGroupImportSetting() {
-  const [groups] = useLocalStorage(legacyYosiGroupsKey, NO_GROUPS, LegacyYosiGroups);
-  const [progress, setProgress] = useLocalStorage(
-    yosiImportProgressKey,
-    NO_PROGRESS,
-    YosiImportProgress,
-  );
-  const pending = pendingYosiMemberships(groups, progress);
-  if (pending.length === 0) return null;
-  return (
-    <YosiGroupImportRow
-      pending={pending}
-      recordCompleted={(keys) => setProgress((previous) => [...new Set([...previous, ...keys])])}
-    />
-  );
+  const groupImport = useYosiGroupImport();
+  if (groupImport.pending.length === 0) return null;
+  return <YosiGroupImportRow {...groupImport} />;
 }
 
-function YosiGroupImportRow({
-  pending,
-  recordCompleted,
-}: {
-  pending: ReturnType<typeof pendingYosiMemberships>;
-  recordCompleted: (keys: readonly string[]) => void;
-}) {
+function YosiGroupImportRow({ pending, recordCompleted }: ReturnType<typeof useYosiGroupImport>) {
   const gt = useGT();
   const setting = useSearchableSetting();
   const connected = useConnectedEnvironmentIds();

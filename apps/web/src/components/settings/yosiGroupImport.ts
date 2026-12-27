@@ -2,19 +2,43 @@ import { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  currentThreadGroup,
+  threadGroupName,
+  threadGroups,
+} from "@t3tools/client-runtime/state/thread-groups";
 import * as Schema from "effect/Schema";
 
-export const legacyYosiGroupsKey = "t3code:yosi-thread-groups";
-export const yosiImportProgressKey = "t3code:yosi-group-import-progress";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 
-export const LegacyYosiGroups = Schema.Array(
+const legacyYosiGroupsKey = "t3code:yosi-thread-groups";
+const yosiImportProgressKey = "t3code:yosi-group-import-progress";
+
+const LegacyYosiGroups = Schema.Array(
   Schema.Struct({
     id: Schema.String,
     name: Schema.String,
     threadKeys: Schema.Array(Schema.String),
   }),
 );
-export const YosiImportProgress = Schema.Array(Schema.String);
+const YosiImportProgress = Schema.Array(Schema.String);
+
+const NO_GROUPS: typeof LegacyYosiGroups.Type = [];
+const NO_PROGRESS: typeof YosiImportProgress.Type = [];
+
+export function useYosiGroupImport() {
+  const [groups] = useLocalStorage(legacyYosiGroupsKey, NO_GROUPS, LegacyYosiGroups);
+  const [progress, setProgress] = useLocalStorage(
+    yosiImportProgressKey,
+    NO_PROGRESS,
+    YosiImportProgress,
+  );
+  return {
+    pending: pendingYosiMemberships(groups, progress),
+    recordCompleted: (keys: readonly string[]) =>
+      setProgress((previous) => [...new Set([...previous, ...keys])]),
+  };
+}
 
 export function pendingYosiMemberships(
   groups: typeof LegacyYosiGroups.Type,
@@ -43,9 +67,10 @@ export function planYosiGroupImport(
       thread,
     ]),
   );
-  const existingGroups = new Map(
-    available.flatMap((thread) => (thread.group ? [[thread.group.id, thread.group] as const] : [])),
-  );
+  const existingGroups = new Map<string, ThreadGroup>();
+  for (const [id, members] of threadGroups(available)) {
+    existingGroups.set(id, currentThreadGroup(members[0]!.group!, members));
+  }
   const changes: Array<{ key: string; thread: GroupImportThread; group: ThreadGroup }> = [];
   const completed: string[] = [];
   let conflicts = 0;
@@ -61,12 +86,10 @@ export function planYosiGroupImport(
     } else if (thread.group) {
       conflicts += 1;
     } else {
-      const name = group.name
-        .replace(/\p{Cc}/gu, " ")
-        .trim()
-        .slice(0, 80)
-        .trimEnd();
-      const target = existingGroups.get(group.id) ?? { id: group.id, name };
+      const target = existingGroups.get(group.id) ?? {
+        id: group.id,
+        name: threadGroupName(group.name),
+      };
       if (validGroup(target)) changes.push({ key, thread, group: target });
       else unavailable += 1;
     }
