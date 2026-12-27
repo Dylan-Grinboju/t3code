@@ -563,8 +563,10 @@ it("keeps archived relationships in Lineage and hides them in Bot work", async (
     .not.toBeInTheDocument();
 
   state.liveThreadRefs = [{ environmentId, threadId: archivedForkId }];
-  state.relatedShells = [...state.relatedShells, { ...archivedFork, archivedAt: null }];
+  const restored = { ...archivedFork, archivedAt: null, title: "Restored fork" };
+  state.relatedShells = [...state.relatedShells, restored];
+  state.remoteShells.set(`${environmentId}/${archivedForkId}`, restored);
   await screen.rerender(<BotWorkPanel threadRef={threadRef} />);
   await expect.element(screen.getByText("Conversations to continue")).toBeVisible();
-  await expect.element(screen.getByRole("link", { name: /Archived fork/ })).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: /Restored fork/ })).toBeVisible();
 });
