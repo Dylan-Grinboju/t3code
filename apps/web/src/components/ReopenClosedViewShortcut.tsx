@@ -15,6 +15,9 @@ import { useMessages, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { isCommandPaletteOpen } from "../commandPaletteBus";
+import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
+import { useThreadPreviewEpoch } from "../previewStateStore";
+import { useThreadPopout } from "../threadPopoutStore";
 import { useClosedViewStore } from "../closedViewStore";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { environmentCatalog } from "../connection/catalog";
@@ -34,7 +37,7 @@ import {
 import {
   ISSUES_PANEL_REF,
   PULL_REQUESTS_PANEL_REF,
-  selectActiveRightPanel,
+  selectActiveRightPanelSurface,
   selectSelectedRightPanelSurface,
   selectThreadRightPanelState,
   useRightPanelStore,
@@ -137,16 +140,26 @@ export function ReopenClosedViewShortcut() {
     (state) =>
       selectThreadTerminalUiState(state.terminalUiStateByThreadKey, threadRef).terminalOpen,
   );
-  const previewOpen = useRightPanelStore(
-    (state) => selectActiveRightPanel(state.byThreadKey, threadRef) === "preview",
-  );
+  const browserSurface = useRightPanelStore((state) => {
+    const surface = selectActiveRightPanelSurface(state.byThreadKey, threadRef);
+    return surface?.kind === "preview" ? surface : null;
+  });
+  const poppedOut = useThreadPopout(threadRef);
+  const previewOpen = browserSurface !== null && !poppedOut;
   const pagePanelRef = usePagePanelRef();
   const rightPanelOpen = useRightPanelStore(
     (state) => selectThreadRightPanelState(state.byThreadKey, threadRef ?? pagePanelRef).isOpen,
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const [tabHistory] = useTabHistory();
-  const forwardHistory = tabHistory && previewOpen && target?.kind === "server";
+  const historyRef =
+    tabHistory && previewOpen && target?.kind === "server" ? target.threadRef : null;
+  const epoch = useThreadPreviewEpoch(historyRef);
+  const historyTabId =
+    historyRef && browserSurface?.resourceId
+      ? previewRuntimeTabId(historyRef, epoch, browserSurface.resourceId)
+      : null;
+  const forwardHistory = historyTabId !== null;
   const hasHistory = useClosedViewStore((state) => state.entries.length > 0);
   const openPreview = useAtomCommand(previewEnvironment.open);
   const pending = useRef(Promise.resolve());
@@ -434,24 +447,32 @@ export function ReopenClosedViewShortcut() {
     // Guest browser processes miss app keydown listeners; desktop forwards the chords as menu actions.
     const commands = [
       ...(hasHistory ? (["view.reopenClosed"] as const) : []),
-      ...(forwardHistory ? (["navigation.back", "navigation.forward"] as const) : []),
+      ...(historyTabId ? (["navigation.back", "navigation.forward"] as const) : []),
       ...PREVIEW_FORWARDED_COMMANDS,
     ];
+    const shortcuts = [
+      ...(historyTabId ? browserHistoryShortcuts : []),
+      ...commands.flatMap((command) =>
+        effectiveShortcutsForCommand(keybindings, command, options).map((shortcut) => ({
+          command,
+          shortcut,
+        })),
+      ),
+    ];
     void preview
-      .setForwardedShortcuts([
-        ...(forwardHistory ? browserHistoryShortcuts : []),
-        ...commands.flatMap((command) =>
-          effectiveShortcutsForCommand(keybindings, command, options).map((shortcut) => ({
-            command,
-            shortcut,
-          })),
+      .setForwardedShortcuts(
+        shortcuts.map((entry) =>
+          historyTabId &&
+          (entry.command === "navigation.back" || entry.command === "navigation.forward")
+            ? { ...entry, runtimeTabId: historyTabId }
+            : entry,
         ),
-      ])
+      )
       .catch(() => undefined);
     return () => {
       void preview.setForwardedShortcuts([]).catch(() => undefined);
     };
-  }, [forwardHistory, hasHistory, keybindings, terminalOpen]);
+  }, [historyTabId, hasHistory, keybindings, terminalOpen]);
 
   return null;
 }

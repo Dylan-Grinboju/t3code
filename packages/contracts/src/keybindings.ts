@@ -183,6 +183,7 @@ export type KeybindingShortcut = typeof KeybindingShortcut.Type;
 export const PreviewForwardedShortcut = Schema.Struct({
   command: KeybindingCommand,
   shortcut: KeybindingShortcut,
+  runtimeTabId: Schema.optional(Schema.String),
 });
 export type PreviewForwardedShortcut = typeof PreviewForwardedShortcut.Type;
 
