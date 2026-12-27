@@ -102,12 +102,22 @@ describe("Sidebar display modes", () => {
   });
 
   it("keeps the mobile drawer independent of the desktop mode", async () => {
-    await page.viewport(390, 844);
+    await page.viewport(1280, 800);
     using _preferences = storedSidebarPreferences("strip", true);
     await using screen = await render(<DisplayModeHarness />);
-    expect(screen.container.querySelector("[data-sidebar-hover-edge]")).toBeNull();
+    const wrapper = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]')!;
+    await userEvent.hover(wrapper.querySelector<HTMLElement>("[data-sidebar-hover-edge]")!);
+    await expect.element(wrapper).toHaveAttribute("data-sidebar-hover-open", "true");
+    await page.viewport(390, 844);
+    await vi.waitFor(() => expect(wrapper.querySelector("[data-sidebar-hover-edge]")).toBeNull());
+    await expect.element(wrapper).not.toHaveAttribute("data-sidebar-hover-open");
     await userEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
     await expect.element(page.getByRole("link", { name: "Switch chat" })).toBeVisible();
+    await page.viewport(1280, 800);
+    await expect.element(wrapper).toHaveAttribute("data-sidebar-state", "collapsed");
+    await page.viewport(390, 844);
+    await vi.waitFor(() => expect(wrapper.querySelector("[data-sidebar-hover-edge]")).toBeNull());
+    await expect.element(wrapper).toHaveAttribute("data-sidebar-state", "collapsed");
     expect(localStorage.getItem("t3code:sidebar-display-mode")).toBe('"strip"');
   });
 });

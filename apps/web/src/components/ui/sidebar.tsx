@@ -298,6 +298,11 @@ function SidebarProvider({
   const [store] = React.useState(() =>
     createSidebarOpenStore(defaultOpen, displayModes, m, storageKey),
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- End transient overlays when their viewport disappears, without changing the saved desktop mode.
+  React.useLayoutEffect(() => {
+    if (isMobile) store.setHoverOpen(false);
+    else store.setOpenMobile(false);
+  }, [isMobile, store]);
   const { open, openMobile, displayMode, hoverEnabled, hoverOpen } = React.useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
