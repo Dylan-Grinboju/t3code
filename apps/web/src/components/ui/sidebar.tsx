@@ -543,19 +543,16 @@ function Sidebar({
       >
         <div
           className={cn(
-            "relative w-(--sidebar-width) bg-transparent",
+            "relative bg-transparent",
+            displayMode !== "expanded" && collapsible === "offcanvas"
+              ? "w-(--sidebar-hover-gap-width)"
+              : "w-(--sidebar-width)",
             "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
-            "group-data-[collapsible=offcanvas]:w-0",
             "group-data-[side=right]:rotate-180",
             variant === "floating" || variant === "inset"
               ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
           )}
-          style={
-            displayMode !== "expanded" && collapsible === "offcanvas"
-              ? { width: displayMode === "strip" ? "var(--sidebar-strip-width)" : 0 }
-              : undefined
-          }
           data-slot="sidebar-gap"
         />
         <div
@@ -671,7 +668,10 @@ function SidebarRestoreHandle({ options }: { options: SidebarResolvedResizableOp
         const width = clampSidebarWidth(nextWidth, options);
         container.style.left = restorePending ? "0px" : `${-width}px`;
         for (const element of [container, gap]) {
-          element.style.width = `${restorePending || element === container ? width : 0}px`;
+          element.style.width =
+            restorePending || element === container
+              ? `${width}px`
+              : "var(--sidebar-hover-gap-width)";
           element.style.transitionDuration = "0ms";
         }
         return width;
@@ -697,7 +697,7 @@ function SidebarRestoreHandle({ options }: { options: SidebarResolvedResizableOp
   const { ref: handleRef, ...drag } = resize;
   return (
     <div
-      className="fixed top-1/2 left-[8px] z-41 h-16 w-[16px] -translate-y-1/2 [-webkit-app-region:no-drag]"
+      className="fixed top-1/2 left-[calc(var(--sidebar-hover-gap-width)+8px)] z-41 h-16 w-[16px] -translate-y-1/2 [-webkit-app-region:no-drag]"
       data-slot="sidebar-restore-edge"
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setNear(true);
@@ -853,7 +853,7 @@ function SidebarRail({
       event.preventDefault();
       return;
     }
-    if (resolvedResizable && open) {
+    if (canResize) {
       event.preventDefault();
       return;
     }
