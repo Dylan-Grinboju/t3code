@@ -35,18 +35,16 @@ export function SidebarForkReleaseNotice() {
   return (
     <SidebarMenuItem className="shrink-0">
       <Tooltip>
-        <TooltipTrigger
-          render={
-            <SidebarMenuButton
-              aria-label={label}
-              aria-disabled={busy}
-              onClick={() => runForkUpdateAction(action)}
-              size="icon"
-            >
-              <Icon className={busy ? "text-muted-foreground" : "text-info-foreground"} />
-            </SidebarMenuButton>
-          }
-        />
+        <TooltipTrigger render={<span className="inline-flex" />}>
+          <SidebarMenuButton
+            aria-label={label}
+            aria-disabled={busy}
+            onClick={() => runForkUpdateAction(action)}
+            size="icon"
+          >
+            <Icon className={busy ? "text-muted-foreground" : "text-info-foreground"} />
+          </SidebarMenuButton>
+        </TooltipTrigger>
         <TooltipPopup side="top">{label}</TooltipPopup>
       </Tooltip>
     </SidebarMenuItem>
