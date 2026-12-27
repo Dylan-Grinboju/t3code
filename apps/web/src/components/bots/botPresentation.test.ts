@@ -51,6 +51,8 @@ it("keeps bots visible across task states, excludes archived bots, and orders by
   };
   const threads = [reviews, archived, makeThreadFixture(), chief, worker, remoteWorker, sideChat];
   expect(visibleBots(threads)).toEqual([chief, reviews]);
+  const pinned = { ...reviews, pinnedAt: "2026-01-01T00:00:00Z" };
+  expect(visibleBots([chief, pinned])).toEqual([pinned, chief]);
   expect(visibleBots([{ ...chief, bot: null }])).toEqual([]);
   for (const child of [worker, remoteWorker, sideChat]) {
     const historical = presentThreadShell(child.environmentId, {

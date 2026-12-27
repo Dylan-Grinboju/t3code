@@ -448,7 +448,7 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
-    ...(state.grouped !== undefined
+    ...(state.botAction !== "settings" && state.grouped !== undefined
       ? [
           {
             id: "group" as const,
@@ -633,7 +633,7 @@ export function buildThreadActionMenuItems(
               },
         ]
       : []),
-    ...(state.grouped !== undefined
+    ...(state.botAction !== "settings" && state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
     {
@@ -693,7 +693,7 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
-    ...(state.supports.autoSettleOptOut
+    ...(state.botAction !== "settings" && state.supports.autoSettleOptOut
       ? [
           {
             id: "auto-settle" as const,

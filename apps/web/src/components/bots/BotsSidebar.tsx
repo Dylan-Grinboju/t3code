@@ -1,4 +1,5 @@
 import { useGT } from "gt-react";
+import { PinIcon } from "lucide-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
@@ -135,6 +136,13 @@ function BotRow({ bot, ...props }: BotRowProps & { bot: EnvironmentThreadShell }
       <span className={cn("min-w-0 flex-1", !status.needsYou && "flex items-center gap-2")}>
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium">
           <span className="truncate">{bot.title}</span>
+          {bot.pinnedAt != null && (
+            <PinIcon
+              role="img"
+              aria-label={gt`Pinned`}
+              className="size-3 shrink-0 text-muted-foreground"
+            />
+          )}
           {!!bot.waitingReviews?.length && (
             <span
               className="shrink-0 rounded-full bg-warning-surface px-1.5 text-2xs text-warning-foreground tabular-nums"

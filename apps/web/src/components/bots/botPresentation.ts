@@ -20,7 +20,10 @@ export function visibleBots(threads: ReadonlyArray<EnvironmentThreadShell>) {
   return threads
     .filter(isVisibleBot)
     .toSorted(
-      (left, right) => left.title.localeCompare(right.title) || left.id.localeCompare(right.id),
+      (left, right) =>
+        Number(right.pinnedAt != null) - Number(left.pinnedAt != null) ||
+        left.title.localeCompare(right.title) ||
+        left.id.localeCompare(right.id),
     );
 }
 
