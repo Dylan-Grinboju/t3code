@@ -28,10 +28,33 @@ export function collectShelfImages(items: ReadonlyArray<OrchestrationV2Projected
   for (const { item } of items) {
     if (item.type !== "user_message" || item.senderThreadId) continue;
     for (const attachment of item.attachments) {
-      if (isImageAttachment(attachment)) images.set(attachment.id, attachment);
+      if (!isImageAttachment(attachment)) continue;
+      images.delete(attachment.id);
+      images.set(attachment.id, attachment);
     }
   }
   return [...images.values()].reverse();
+}
+
+export function mergeShelfImages(
+  saved: ReadonlyArray<ChatImageAttachment>,
+  page: ReadonlyArray<ChatImageAttachment>,
+): ReadonlyArray<ChatImageAttachment> {
+  if (!page.length) return saved;
+  if (!saved.length) return page;
+  const known = new Set(saved.map((image) => image.id));
+  if (page.every((image) => known.has(image.id))) return saved;
+  // Keep the existing prefix if the visible timeline reaches further back than before.
+  const loaded = new Set(page.map((image) => image.id));
+  const offset = Math.max(
+    0,
+    saved.findIndex((image) => loaded.has(image.id)),
+  );
+  return [
+    ...saved.slice(0, offset),
+    ...page,
+    ...saved.slice(offset).filter((image) => !loaded.has(image.id)),
+  ];
 }
 
 interface ThreadShelfStore {
@@ -94,9 +117,8 @@ export function createThreadShelfStore(storage: Pick<Storage, "getItem" | "setIt
         })),
       rememberImages: (ref, images) =>
         update(ref, (shelf) => {
-          const known = new Set(shelf.images.map((image) => image.id));
-          const added = images.filter((image) => !known.has(image.id));
-          return added.length ? { ...shelf, images: [...added, ...shelf.images] } : shelf;
+          const merged = mergeShelfImages(shelf.images, images);
+          return merged === shelf.images ? shelf : { ...shelf, images: merged };
         }),
       dismissImage: (ref, imageId) =>
         update(ref, (shelf) => ({

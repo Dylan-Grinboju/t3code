@@ -42,6 +42,18 @@ function image(id: string): ChatImageAttachment {
 }
 
 describe("thread shelf persistence", () => {
+  it("keeps screenshots in timeline order when earlier pages load and leave", () => {
+    const { store, storage } = setup();
+    const ref = citation();
+    const remember = (...ids: string[]) => store.getState().rememberImages(ref, ids.map(image));
+    remember("3", "2");
+    remember("3", "2", "1");
+    remember("4", "3");
+    remember("3", "2", "1", "0");
+    const saved = createThreadShelfStore(storage).getState().shelves[scopedThreadKey(ref)];
+    expect(saved?.images.map(({ id }) => id)).toEqual(["4", "3", "2", "1", "0"]);
+  });
+
   it("keeps the source selector, deduplicates pins, and isolates environments through reload and unpin", () => {
     const { store, storage } = setup();
     const anotherTab = createThreadShelfStore(storage);
@@ -100,8 +112,8 @@ describe("thread shelf persistence", () => {
       row({ type: "user_message", attachments: [image("one"), { type: "future" }] }),
       row({ type: "assistant_message", attachments: [image("assistant")] }),
       row({ type: "user_message", senderThreadId: "child", attachments: [image("agent")] }),
-      row({ type: "user_message", attachments: [image("one"), image("two")] }),
+      row({ type: "user_message", attachments: [image("two"), image("one")] }),
     ]);
-    expect(images).toEqual([image("two"), image("one")]);
+    expect(images).toEqual([image("one"), image("two")]);
   });
 });
