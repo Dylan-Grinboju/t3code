@@ -6027,6 +6027,100 @@ describe("CodexAdapter background commands, Stop containment & MCP apps", () => 
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect(
+    "restores T3 tools on the first turn after a background MCP request loads a thread",
+    () =>
+      Effect.gen(function* () {
+        const scenario = "mcp-background-load";
+        const threadId = ThreadId.make(`thread-${scenario}`);
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        const attachMcpSession = sessions.set({
+          environmentId: EnvironmentId.make("test"),
+          threadId,
+          providerSessionId: `provider-session-${scenario}`,
+          providerInstanceId: CODEX_DEFAULT_INSTANCE_ID,
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer test",
+          browserToolsAvailable: true,
+          tools: {
+            servers: [],
+            disabledSkills: [],
+            disabledAgentMcpServers: ["rea"],
+            fingerprint: "",
+          },
+        });
+        yield* attachMcpSession;
+        let loaded: Readonly<Record<string, unknown>> | undefined;
+        const turnConfigs: Array<typeof loaded> = [];
+        const load = (params: unknown) => {
+          loaded ??= (params as { readonly config: Readonly<Record<string, unknown>> }).config;
+        };
+        const { harness, thread, controller } = yield* openCodexHarness({
+          scenario,
+          client: {
+            onRequest: (method, params, ctrl, fallback) => {
+              if (method === "config/read") {
+                return Effect.succeed({
+                  config: { mcp_servers: { rea: { command: "rea" } } },
+                  origins: {},
+                });
+              }
+              if (method === "thread/start" || method === "thread/resume") load(params);
+              if (method === "turn/start") turnConfigs.push(loaded);
+              if (method === "thread/unsubscribe") {
+                loaded = undefined;
+                return ctrl
+                  .emitNotification("thread/closed", {
+                    threadId: (params as { readonly threadId: string }).threadId,
+                  })
+                  .pipe(Effect.as({ status: "unsubscribed" }));
+              }
+              if (method === "mcpServer/resource/read") {
+                return loaded === undefined
+                  ? Effect.fail(
+                      codexRpcError(
+                        method,
+                        -32600,
+                        `thread not found: ${(params as { readonly threadId: string }).threadId}`,
+                      ),
+                    )
+                  : Effect.succeed(mcpResourceResult);
+              }
+              return fallback();
+            },
+          },
+        });
+        yield* thread.turn("Start.");
+        yield* harness.session.unloadThread!({
+          providerThread: thread.currentProviderThread(),
+          awaitClosed: true,
+        });
+        yield* sessions.clear(threadId);
+        yield* harness.session.mcpApps!.readResource({
+          providerThread: thread.currentProviderThread(),
+          server: "weather",
+          uri: MCP_APP_RESOURCE,
+        });
+        assert.notProperty(loaded, "mcp_servers.t3-code");
+
+        yield* attachMcpSession;
+        yield* thread.resume();
+        yield* thread.turn("Continue.");
+        yield* thread.turn("Continue again.");
+
+        assert.lengthOf(turnConfigs, 3);
+        for (const config of turnConfigs) {
+          assert.property(config, "mcp_servers.t3-code");
+          assert.property(config, "mcp_servers.t3-code-direct");
+          assert.propertyVal(config, "mcp_servers.rea.enabled", false);
+        }
+        assert.lengthOf(
+          controller.requests().filter((r) => r.method === "thread/unsubscribe"),
+          2,
+        );
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("finishes a pending Sound download after turn completion", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
