@@ -45,7 +45,11 @@ export function SidebarDisplaySettings() {
               }}
             >
               <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Sidebar`}>
-                <SelectValue>{messages(SIDEBAR_MODE_LABELS[displayMode])}</SelectValue>
+                <SelectValue>
+                  <span className="block whitespace-normal">
+                    {messages(SIDEBAR_MODE_LABELS[displayMode])}
+                  </span>
+                </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="expanded">{messages(SIDEBAR_MODE_LABELS.expanded)}</SelectItem>

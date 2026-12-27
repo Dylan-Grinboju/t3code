@@ -101,7 +101,11 @@ export function PanelTabSettings() {
               }}
             >
               <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Panel tab size`}>
-                <SelectValue>{messages(TAB_SIZE_LABELS[tabSize])}</SelectValue>
+                <SelectValue>
+                  <span className="block whitespace-normal">
+                    {messages(TAB_SIZE_LABELS[tabSize])}
+                  </span>
+                </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="default">{messages(TAB_SIZE_LABELS.default)}</SelectItem>
