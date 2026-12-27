@@ -19,6 +19,7 @@ import {
 import { type ThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import type { AppRouter } from "../router";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { isThreadPoppedOut, useThreadPopoutStore } from "../threadPopoutStore";
 import { resolveThreadRouteRef } from "../threadRoutes";
 
 /**
@@ -107,7 +108,7 @@ function restorePanelTabView(
 function routeThreadKey(router: AppRouter): string | null {
   const match = router.state.matches.find((entry) => entry.routeId === THREAD_ROUTE_ID);
   const ref = match === undefined ? null : resolveThreadRouteRef(match.params);
-  return ref === null ? null : scopedThreadKey(ref);
+  return ref === null || isThreadPoppedOut(ref) ? null : scopedThreadKey(ref);
 }
 
 function browserTabId(panel: ThreadRightPanelState | undefined) {
@@ -188,6 +189,9 @@ export function startTabHistory(router: AppRouter) {
   const syncRoute = () => syncBrowser(enabled ? routeThreadKey(router) : null);
   syncRoute();
   const stopRoute = router.subscribe("onResolved", syncRoute);
+  const stopPopouts = useThreadPopoutStore.subscribe((state, previous) => {
+    if (state.popouts !== previous.popouts) syncRoute();
+  });
   const stopSetting = subscribeLocalStorageKey(TAB_HISTORY_KEY, () => {
     enabled = readLocalStorageValue(TAB_HISTORY_KEY, false, Schema.Boolean);
     syncRoute();
@@ -293,7 +297,7 @@ export function startTabHistory(router: AppRouter) {
     if (!step && !entry.forkBrowserPage) return;
     // Turning history off leaves same-URL steps in the stack. Skip them like closed tabs.
     const restored =
-      enabled && step
+      enabled && step && step.threadKey === routeThreadKey(router)
         ? restorePanelTabView(
             useRightPanelStore.getState().byThreadKey[step.threadKey],
             back ? step.before : step.after,
@@ -321,6 +325,7 @@ export function startTabHistory(router: AppRouter) {
     listeners.abort();
     toolbarHistory.delete(window);
     stopRoute();
+    stopPopouts();
     stopSetting();
     stopPanel();
     stopHistory();

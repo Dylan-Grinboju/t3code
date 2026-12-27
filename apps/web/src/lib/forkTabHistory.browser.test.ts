@@ -7,6 +7,7 @@ import { subscribePreviewAction } from "../components/preview/previewActionBus";
 import { applyPreviewServerSnapshot, updatePreviewServerSnapshot } from "../previewStateStore";
 import { useRightPanelStore } from "../rightPanelStore";
 import type { AppRouter } from "../router";
+import { type ThreadPopout, useThreadPopoutStore } from "../threadPopoutStore";
 import { shownTab, panelTabView, startTabHistory, stepPreviewHistory } from "./forkTabHistory";
 
 const host = scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("main"));
@@ -34,6 +35,30 @@ function setup() {
 }
 
 describe("startTabHistory", () => {
+  it("leaves detached tabs out of main-window history in both directions", async () => {
+    using scenario = setup();
+    const { history } = scenario;
+    const store = useRightPanelStore.getState();
+    store.open(host, "diff");
+    await settle();
+    const panelEntry = history.location.state.__TSR_index;
+    const popout = { key: hostKey, threadRef: host } as ThreadPopout;
+    using _restore = { [Symbol.dispose]: () => useThreadPopoutStore.setState({ popouts: [] }) };
+    useThreadPopoutStore.setState({ popouts: [popout] });
+    store.openBrowser(host, "detached");
+    await settle();
+    expect(history.location.state.__TSR_index).toBe(panelEntry);
+    history.back();
+    expect(history.location.pathname).toBe("/elsewhere");
+    expect(shown()).toBe("browser:detached");
+    useThreadPopoutStore.setState({ popouts: [] });
+    history.forward();
+    store.open(host, "diff");
+    await settle();
+    history.back();
+    expect(shown()).toBe("browser:detached");
+  });
+
   it("steps Back and Forward through tab switches, skipping closed tabs", async () => {
     using scenario = setup();
     const { history } = scenario;
