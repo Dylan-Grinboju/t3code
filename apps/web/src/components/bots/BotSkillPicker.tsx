@@ -5,7 +5,7 @@ import { resolveProviderSkillsForCwd } from "@t3tools/client-runtime/providerSki
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ServerProviderSkill } from "@t3tools/contracts/server";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useProject, useQuietThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
@@ -21,12 +21,12 @@ import {
 
 export function BotSkillPicker({
   threadRef,
-  defaultValue,
+  value,
   onChange,
 }: {
   threadRef: ScopedThreadRef;
-  defaultValue: string;
-  onChange?: ((path: string) => void) | undefined;
+  value: string;
+  onChange: (path: string) => void;
 }) {
   const shell = useQuietThreadShell(threadRef);
   const project = useProject(
@@ -45,7 +45,7 @@ export function BotSkillPicker({
   return (
     <BotSkillInput
       onChange={onChange}
-      defaultValue={defaultValue}
+      value={value}
       skills={provider ? resolveProviderSkillsForCwd(provider, gitCwd) : []}
       scanning={scanning}
       onSearch={refresh}
@@ -54,21 +54,20 @@ export function BotSkillPicker({
 }
 
 export function BotSkillInput({
-  defaultValue,
+  value: input,
   onChange,
   skills,
   scanning,
   onSearch,
 }: {
-  defaultValue: string;
-  onChange?: ((path: string) => void) | undefined;
+  value: string;
+  onChange: (path: string) => void;
   skills: ReadonlyArray<ServerProviderSkill>;
   scanning: boolean;
   onSearch: () => void;
 }) {
   const gt = useGT();
   const id = useId();
-  const [input, setInput] = useState(defaultValue);
   const selected = skills.find((skill) => skill.path === input) ?? null;
   const query = selected ? "" : input.replace(/^\/(?:skill:)?/, "");
   const matches = searchProviderSkills(skills, query, 50).slice(0, 50);
@@ -84,21 +83,19 @@ export function BotSkillInput({
         inputValue={input}
         autoHighlight
         onInputValueChange={(value) => {
-          setInput(value);
-          onChange?.(value);
+          onChange(value);
           onSearch();
         }}
         onValueChange={(path) => {
-          if (path) {
-            setInput(path);
-            onChange?.(path);
-          }
+          if (path) onChange(path);
         }}
       >
         <ComboboxInput
           id={id}
           name="skillPath"
+          dir="ltr"
           required
+          pattern=".*\S.*"
           maxLength={2048}
           placeholder={gt`Search skills or paste a path`}
           onFocus={onSearch}

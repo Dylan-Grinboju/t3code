@@ -6,15 +6,16 @@ import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { RegistryContext } from "@effect/atom-react";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { render } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
 import { useQuietThreadShell, useQuietThreadShells } from "../../state/entities";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { disarmFreshSession, readFreshSessionArm } from "../chat/freshSessionArms";
 import { BotSettingsDialog } from "./BotSettingsDialog";
 import { useState } from "react";
 
@@ -98,6 +99,19 @@ it("suggests a separate state path and lets two bots intentionally share one", a
   await userEvent.fill(path, "~/review.sqlite");
   await expect.element(screen.getByText(/Also used by Review desk/)).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Save bot" })).toBeEnabled();
+  const relative = makeThreadFixture({
+    id: ThreadId.make("relative"),
+    title: "Work bot",
+    bot: {
+      skillPath: "./SKILL.md",
+      statePath: "./work.sqlite",
+      objective: "Work",
+      freshAfterTurns: 0,
+    },
+  });
+  vi.mocked(useQuietThreadShells).mockReturnValue([relative, shell]);
+  await userEvent.fill(path, "work.sqlite");
+  await expect.element(screen.getByText(/Also used by Work bot/)).toBeVisible();
 });
 
 it("edits and resets a bot's icon color without changing its standing settings", async () => {
@@ -122,17 +136,23 @@ it("edits and resets a bot's icon color without changing its standing settings",
     .toHaveAttribute("aria-pressed", "true");
   await userEvent.click(colors.getByRole("button", { name: "Purple", exact: true }));
   await userEvent.click(page.getByRole("button", { name: "rocket", exact: true }));
+  const updated = { ...bot, skillPath: "~/recent/SKILL.md" };
+  vi.mocked(useQuietThreadShell).mockReturnValue({ ...shell, bot: updated });
+  await screen.rerender(<BotSettingsDialog threadRef={{ ...ref }} onClose={onClose} />);
+  await expect
+    .element(page.getByRole("combobox", { name: "Skill" }))
+    .toHaveValue(updated.skillPath);
   await userEvent.click(page.getByRole("button", { name: "Save bot", exact: true }));
   await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(update).toHaveBeenLastCalledWith({
     environmentId: ref.environmentId,
-    input: { threadId: ref.threadId, bot: { ...bot, iconColor: "purple", glyph: "rocket" } },
+    input: { threadId: ref.threadId, bot: { ...updated, iconColor: "purple", glyph: "rocket" } },
   });
   await screen.rerender(<BotSettingsDialog key="reset" threadRef={ref} onClose={onClose} />);
   await userEvent.click(page.getByRole("button", { name: "Default", exact: true }));
   await userEvent.click(page.getByRole("button", { name: "Save bot", exact: true }));
   await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
-  const { iconColor: _iconColor, ...defaultBot } = bot;
+  const { iconColor: _iconColor, ...defaultBot } = updated;
   expect(update).toHaveBeenLastCalledWith({
     environmentId: ref.environmentId,
     input: { threadId: ref.threadId, bot: defaultBot },
@@ -146,8 +166,20 @@ it("retries a sync command edit after the bot settings were saved", async () => 
     statePath: "~/review.sqlite",
     freshAfterTurns: 12,
   };
-  const shell = makeThreadFixture({ bot });
+  const shell = makeThreadFixture({
+    bot,
+    latestRun: {
+      runId: RunId.make("completed-run"),
+      status: "completed",
+      requestedAt: null,
+      startedAt: null,
+      completedAt: null,
+      assistantMessageId: null,
+    },
+  });
   const ref = scopeThreadRef(shell.environmentId, shell.id);
+  const key = scopedThreadKey(ref);
+  using _arm = { [Symbol.dispose]: () => disarmFreshSession(key) };
   const config = Atom.make<import("@t3tools/contracts/server").ServerConfig | null>(null);
   using _config = vi.spyOn(serverEnvironment, "configValueAtom").mockReturnValue(config);
   const registry = AtomRegistry.make({
@@ -155,7 +187,7 @@ it("retries a sync command edit after the bot settings were saved", async () => 
       [
         config,
         {
-          environment: { capabilities: { botSync: true } },
+          environment: { capabilities: { botSync: true, freshContext: true } },
           settings: {
             ...DEFAULT_SERVER_SETTINGS,
             botSyncCommands: { [shell.id]: "sync previous" },
@@ -185,19 +217,25 @@ it("retries a sync command edit after the bot settings were saved", async () => 
   const dialog = page.getByRole("dialog", { name: "Bot settings" });
   const command = dialog.getByRole("textbox", { name: "Background sync command" });
   await expect.element(command).toHaveValue("sync previous");
+  await expect.element(dialog.getByRole("button", { name: "Reload skill" })).toBeVisible();
   await userEvent.fill(
     dialog.getByRole("textbox", { name: "Standing objective" }),
     "Review all work",
   );
   await userEvent.fill(command, "");
   const save = dialog.getByRole("button", { name: "Save bot" });
-  await userEvent.click(save);
+  await userEvent.click(dialog.getByRole("button", { name: "Save and reload on next message" }));
+  expect(update).toHaveBeenCalledWith({
+    environmentId: ref.environmentId,
+    input: { threadId: ref.threadId, bot: { ...bot, objective: "Review all work" } },
+  });
   await expect
     .element(dialog.getByRole("alert"))
     .toHaveTextContent(
       "Bot settings saved. Could not save the sync command. Click Save bot to retry.",
     );
   expect(onClose).not.toHaveBeenCalled();
+  expect(readFreshSessionArm(key)).toBeDefined();
   await userEvent.click(save);
   await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(saveSettings).toHaveBeenLastCalledWith(registry, {

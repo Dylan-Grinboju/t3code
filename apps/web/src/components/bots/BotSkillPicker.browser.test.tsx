@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
+import { useState } from "react";
 import { render } from "../../../test/render";
 import { BotSkillInput } from "./BotSkillPicker";
 
@@ -10,6 +11,18 @@ it("selects a skill by keyboard and submits its path while accepting custom path
     { name: "chief-of-staff", path: "/remote/skills/chief-of-staff/SKILL.md", enabled: true },
     { name: "disabled", path: "/remote/disabled/SKILL.md", enabled: false },
   ];
+  function Picker() {
+    const [value, setValue] = useState("");
+    return (
+      <BotSkillInput
+        value={value}
+        onChange={setValue}
+        skills={skills}
+        scanning={false}
+        onSearch={() => {}}
+      />
+    );
+  }
   await using screen = await render(
     <form
       onSubmit={(event) => {
@@ -17,7 +30,7 @@ it("selects a skill by keyboard and submits its path while accepting custom path
         submit(new FormData(event.currentTarget).get("skillPath"));
       }}
     >
-      <BotSkillInput defaultValue="" skills={skills} scanning={false} onSearch={() => {}} />
+      <Picker />
       <button type="submit">Save</button>
     </form>,
   );
