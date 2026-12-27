@@ -1303,7 +1303,8 @@ function PullRequestCodeTab({
         <PullRequestMarkdownFilePreviewButton
           fileDiff={item.fileDiff}
           path={path}
-          loadFile={loadDiffFiles}
+          reference={reference}
+          commit={commit}
           cwd={detail.workspaceRoot}
           environmentId={environmentId}
         />
