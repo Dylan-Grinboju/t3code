@@ -295,6 +295,20 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
   await expect
     .element(screen.getByRole("button", { name: /Previous agents/ }))
     .not.toBeInTheDocument();
+  await expect.element(screen.getByText("Lineage")).not.toBeInTheDocument();
+  state.archivedThreads = [
+    { ...projection.thread, id: childId, archivedAt: projection.thread.updatedAt },
+  ];
+  await screen.rerender(
+    <BotWorkPanel
+      threadRef={{
+        environmentId: EnvironmentId.make("environment"),
+        threadId: projection.thread.id,
+      }}
+    />,
+  );
+  await expect.element(screen.getByText("No delegated workers in loaded history.")).toBeVisible();
+  state.archivedThreads = [];
   await screen.rerender(
     <ThreadRelationshipsPanel
       environmentId={environmentId}
@@ -508,7 +522,10 @@ it("keeps archived relationships in Lineage and hides them in Bot work", async (
   state.relatedShells = [finishedWorker];
   state.projection = {
     ...projection,
-    turnItems: [{ type: "thread_created", targetThreadId: archivedForkId, title: "Archived fork" }],
+    turnItems: [
+      { type: "thread_created", targetThreadId: archivedForkId, title: "Archived fork" },
+      { type: "thread_created", targetThreadId: finishedWorker.id, title: finishedWorker.title },
+    ],
     contextTransfers: ["deleted-fork", "unloaded-fork", "archived-fork"].map((id) => ({
       sourceThreadId: projection.thread.id,
       targetThreadId: ThreadId.make(id),
@@ -528,7 +545,12 @@ it("keeps archived relationships in Lineage and hides them in Bot work", async (
   await expect.element(screen.getByText("deleted-fork", { exact: true })).not.toBeInTheDocument();
 
   const threadRef = { environmentId, threadId: projection.thread.id };
+  state.remoteShells.set(`${environmentId}/${finishedWorker.id}`, finishedWorker);
   await screen.rerender(<BotWorkPanel threadRef={threadRef} />);
+  await expect.element(screen.getByText("Conversations to continue")).not.toBeVisible();
+  await expect
+    .element(screen.getByText("No delegated workers in loaded history."))
+    .not.toBeInTheDocument();
   await expect.element(screen.getByRole("link", { name: /Archived fork/ })).not.toBeInTheDocument();
   await expect
     .element(screen.getByRole("button", { name: /Archived fork/ }))
@@ -543,5 +565,6 @@ it("keeps archived relationships in Lineage and hides them in Bot work", async (
   state.liveThreadRefs = [{ environmentId, threadId: archivedForkId }];
   state.relatedShells = [...state.relatedShells, { ...archivedFork, archivedAt: null }];
   await screen.rerender(<BotWorkPanel threadRef={threadRef} />);
+  await expect.element(screen.getByText("Conversations to continue")).toBeVisible();
   await expect.element(screen.getByRole("link", { name: /Archived fork/ })).toBeVisible();
 });

@@ -88,7 +88,7 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
       className="max-h-[60dvh] overflow-y-auto overscroll-contain p-4"
     >
       {conversations.length > 0 && (
-        <div className="mb-4 border-b pb-4">
+        <div className="mb-4 border-b pb-4 not-has-[>a]:hidden">
           <div className="flex items-center gap-2">
             <MessagesSquareIcon aria-hidden className="size-4 text-primary" />
             <h3 className="text-sm font-medium">
@@ -125,6 +125,11 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
         omittedThreadKeys={archivedThreadKeys}
         showLineage
         showSideChats
+        emptyState={
+          <p className="rounded-lg bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+            <T>No delegated workers in loaded history.</T>
+          </p>
+        }
         labels={{
           ...BOT_RELATIONSHIP_LABELS,
           related: messages(BOT_RELATIONSHIP_LABELS.related),
@@ -133,11 +138,6 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
           lineageTitle: messages(BOT_RELATIONSHIP_LABELS.lineageTitle),
         }}
       />
-      {(projection?.subagents.length ?? 0) === 0 && (
-        <p className="rounded-lg bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-          <T>No delegated workers in loaded history.</T>
-        </p>
-      )}
     </section>
   );
 }

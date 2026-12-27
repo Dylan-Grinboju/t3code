@@ -64,9 +64,16 @@ export function BotAvatar({
   );
 }
 
-export function BotStatus({ status }: { status: ReturnType<typeof botStatus> | null }) {
+export function BotStatusLabel({ status }: { status: ReturnType<typeof botStatus> | null }) {
   const gt = useGT();
   const messages = useMessages();
+  if (status === null) return gt`Loading`;
+  return status.needsYou && status.label !== "Needs you"
+    ? gt`Needs you · ${{ status: messages(status.label) }}`
+    : messages(status.label);
+}
+
+export function BotStatus({ status }: { status: ReturnType<typeof botStatus> | null }) {
   return (
     <span
       className={cn(
@@ -76,11 +83,7 @@ export function BotStatus({ status }: { status: ReturnType<typeof botStatus> | n
     >
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
       <span className="truncate">
-        {status === null
-          ? gt`Loading`
-          : status.needsYou
-            ? gt`Needs you · ${{ status: messages(status.label) }}`
-            : messages(status.label)}
+        <BotStatusLabel status={status} />
       </span>
     </span>
   );
