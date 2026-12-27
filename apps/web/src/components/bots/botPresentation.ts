@@ -55,13 +55,12 @@ export function botStatus(thread: EnvironmentThreadShell) {
   };
 }
 
-export function botCreatedConversations(projection: Pick<ThreadStructure, "turnItems"> | null) {
-  const conversations = new Map<ThreadId, string>();
+export function botCreatedConversationIds(projection: Pick<ThreadStructure, "turnItems"> | null) {
+  const conversations = new Set<ThreadId>();
   for (const item of projection?.turnItems ?? []) {
-    if (item.type === "thread_created")
-      conversations.set(item.targetThreadId, item.title ?? "Work conversation");
+    if (item.type === "thread_created") conversations.add(item.targetThreadId);
   }
-  return [...conversations].map(([threadId, title]) => ({ threadId, title }));
+  return [...conversations];
 }
 
 export const BOT_RELATIONSHIP_LABELS = {

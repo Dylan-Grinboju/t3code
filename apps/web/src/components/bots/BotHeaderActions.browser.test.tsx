@@ -5,6 +5,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { act, render } from "../../../test/render";
@@ -19,7 +20,7 @@ import {
   useHiddenThreadKeys,
 } from "../../state/entities";
 import { FloatingChatHeader } from "../chat/MaximizedChatControls";
-import { runBotSync } from "../../state/orchestration";
+import { orchestrationEnvironment, runBotSync } from "../../state/orchestration";
 import { serverEnvironment } from "../../state/server";
 import { toastManager } from "../ui/toast";
 import { BotHeaderActions } from "./BotHeaderActions";
@@ -39,27 +40,32 @@ it("opens work conversations from the header without occupying the timeline", as
   const shell = makeThreadFixture({ bot, title: "Chief of Staff" });
   const ref = scopeThreadRef(shell.environmentId, shell.id);
   const child = makeThreadFixture({ id: ThreadId.make("coach"), title: "Coach my PR" });
+  const unloaded = ThreadId.make("unloaded");
+  const deleted = ThreadId.make("deleted");
   vi.mocked(useQuietThreadShell).mockImplementation((requested) =>
-    requested?.threadId === child.id ? child : shell,
+    requested?.threadId === child.id ? child : requested?.threadId === shell.id ? shell : null,
   );
+  const titles = Atom.make(AsyncResult.success({ [unloaded]: "Follow up" }));
+  using lookup = vi.spyOn(orchestrationEnvironment, "threadTitles").mockReturnValue(titles);
   vi.mocked(useHiddenThreadKeys).mockReturnValue(new Set());
   const fixture = makeStreamingTimelineFixture("");
-  const base = fixture.base("created-work", fixture.runId, 0);
   vi.mocked(useQuietThreadProjection).mockReturnValue({
     environmentId: shell.environmentId,
     projection: {
       ...makeThreadProjectionFixture(),
       turnItems: [
-        {
-          ...base,
-          type: "thread_created",
-          targetThreadId: child.id,
-          targetRunId: null,
-          targetProviderInstanceId: child.providerInstanceId,
-          targetModel: "test",
-          title: "Original coach title",
-        },
-      ],
+        { targetThreadId: child.id, title: "Original coach title" },
+        { targetThreadId: unloaded, title: "Original follow up" },
+        { targetThreadId: deleted, title: "Removed conversation" },
+      ].map(({ targetThreadId, title }, index) => ({
+        ...fixture.base(`created-${targetThreadId}`, fixture.runId, index),
+        type: "thread_created" as const,
+        targetThreadId,
+        targetRunId: null,
+        targetProviderInstanceId: child.providerInstanceId,
+        targetModel: "test",
+        title,
+      })),
     },
   });
   const toggle = vi.fn();
@@ -77,6 +83,13 @@ it("opens work conversations from the header without occupying the timeline", as
   await expect
     .element(page.getByRole("link", { name: /Coach my PR/ }))
     .toHaveAttribute("href", `/${shell.environmentId}/${child.id}`);
+  await expect.element(page.getByText("Removed conversation")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("link", { name: /Follow up/ }))
+    .toHaveAttribute("href", `/${shell.environmentId}/${unloaded}`);
+  expect(new Set(lookup.mock.calls.flatMap(([target]) => target.input.threadIds))).toEqual(
+    new Set([unloaded, deleted]),
+  );
   await expect.element(page.getByText("Background worker inspector")).toBeVisible();
   expect(toggle).not.toHaveBeenCalled();
   await userEvent.keyboard("{Escape}");
