@@ -339,6 +339,23 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("saves Codex subagent limits when only the switch or one limit changes", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const defaults = DEFAULT_SERVER_SETTINGS.codexSubagentLimits;
+      const enabled = { ...defaults, enabled: true };
+      for (const limits of [enabled, { ...enabled, high: 7 }, defaults]) {
+        yield* service.updateSettings({ codexSubagentLimits: limits });
+        const saved = yield* decodeServerSettingsJson(
+          yield* fs.readFileString(config.settingsPath),
+        );
+        assert.deepEqual(saved.codexSubagentLimits, limits);
+      }
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("deep merges nested settings updates without dropping siblings", () =>
     Effect.gen(function* () {
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
