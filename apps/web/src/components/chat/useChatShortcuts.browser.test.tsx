@@ -13,6 +13,7 @@ import {
   DEFAULT_RESOLVED_KEYBINDINGS,
 } from "@t3tools/shared/keybindings";
 import { isEditableFocused } from "~/lib/editableFocus";
+import { useTypeToCiteListener } from "~/lib/forkTypeToCite";
 import { isElementOfAnyWindow, OwnerWindowContext } from "~/lib/ownerWindow";
 import { isPreviewFocused } from "~/lib/previewFocus";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
@@ -350,6 +351,46 @@ it("stops its own thread from a thread pop-out window", async () => {
   await userEvent.keyboard("{Escape}");
   expect(popoutStops).toEqual(["main", "main"]);
   expect(mainStops).toEqual([]);
+});
+
+it("keeps typed citation comments in the window that owns the selection", async () => {
+  const key = "t3code:fork-type-to-cite";
+  localStorage.setItem(key, "true");
+  using _reset = { [Symbol.dispose]: () => localStorage.removeItem(key) };
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  using _frame = { [Symbol.dispose]: () => frame.remove() };
+  const view = frame.contentWindow!;
+  const main: string[] = [];
+  const popout: string[] = [];
+  const cite = vi.fn(() => true);
+  function Selection() {
+    useTypeToCiteListener(true, cite);
+    return null;
+  }
+  await using _screen = await render(
+    <>
+      <Chat composerKeys={main} />
+      <OwnerWindowContext value={view}>
+        <Chat composerKeys={popout} />
+        <Selection />
+      </OwnerWindowContext>
+    </>,
+    options,
+  );
+  const type = (doc: Document, key: string) =>
+    doc.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  type(document, "a");
+  type(view.document, "b");
+  type(view.document, "c");
+  type(document, "d");
+  const editor = view.document.body.appendChild(view.document.createElement("textarea"));
+  editor.dataset.citationCommentEditor = "true";
+  editor.value = "b";
+  editor.focus();
+  expect(main).toEqual(["a", "d"]);
+  expect(popout).toEqual([]);
+  expect(cite).toHaveBeenCalledExactlyOnceWith("b");
+  expect(editor.value).toBe("bc");
 });
 
 it("steers and edits the side chat's own queue from its pane, not the main chat's", async () => {

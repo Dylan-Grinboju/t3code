@@ -4,10 +4,12 @@ export function animateCitationLanding(
   chip: HTMLElement | null,
   source: AssistantCitationSourceAnchor | undefined,
 ) {
+  const view = chip?.ownerDocument.defaultView;
   if (
+    !view ||
     !chip ||
     !source?.source.isConnected ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
+    view.matchMedia("(prefers-reduced-motion: reduce)").matches
   )
     return;
   const from = source.range.getBoundingClientRect();
@@ -19,11 +21,11 @@ export function animateCitationLanding(
     from.bottom <= viewport.top ||
     from.top >= viewport.bottom ||
     to.bottom <= 0 ||
-    to.top >= window.innerHeight
+    to.top >= view.innerHeight
   )
     return;
 
-  const flight = document.createElement("span");
+  const flight = view.document.createElement("span");
   flight.ariaHidden = "true";
   flight.inert = true;
   flight.className =
@@ -31,7 +33,7 @@ export function animateCitationLanding(
   flight.textContent = source.range.toString();
   flight.style.left = `${to.left}px`;
   flight.style.top = `${to.top}px`;
-  document.body.append(flight);
+  view.document.body.append(flight);
   const dx = Math.max(viewport.left, from.left) - to.left;
   const dy = Math.max(viewport.top, from.top) - to.top;
   const motion = flight.animate(
