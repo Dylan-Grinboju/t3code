@@ -73,15 +73,46 @@ it("keeps older attention cards and restores old messages through History withou
     id: "worker",
     entry: { ...approval.entry, id: "worker", label: "Background worker", itemType: "subagent" },
   };
-  const history = [approval, ...entries, worker];
-  expect(quietBotEntries(history, false)).toEqual([approval, ...entries.slice(-30)]);
-  expect(quietBotEntries(history, true)).toEqual([approval, ...entries]);
-  expect(history).toHaveLength(42);
+  const { base, historyRunId, threadId } = makeStreamingTimelineFixture();
+  const requests = deriveTimelineEntriesFromVisibleTurnItems({
+    visibleTurnItems: [
+      {
+        ...base("feedback", historyRunId, 0),
+        type: "feedback_request" as const,
+        feedbackStatus: "pending" as const,
+        preview: {
+          kind: "bug" as const,
+          subject: "Missing reply",
+          expected: "",
+          actual: "",
+          workaround: "",
+          trace: null,
+        },
+      },
+      {
+        ...base("handoff", historyRunId, 1),
+        type: "handoff_request" as const,
+        handoffStatus: "pending" as const,
+      },
+    ].map((item, position) => ({
+      position,
+      visibility: "local" as const,
+      sourceThreadId: threadId,
+      sourceItemId: item.id,
+      item,
+    })),
+    optimisticMessages: [],
+  });
+  const attention = [approval, ...requests];
+  const history = [...attention, ...entries, worker];
+  expect(quietBotEntries(history, false)).toEqual([...attention, ...entries.slice(-30)]);
+  expect(quietBotEntries(history, true)).toEqual([...attention, ...entries]);
+  expect(history).toHaveLength(44);
   const view = { entries: history, bot: true, activity: false, history: false, findOpen: false };
   expect(botTimelineEntries({ ...view, activity: true, citationActive: false })).toBe(history);
   expect(botTimelineEntries({ ...view, citationActive: true })).toBe(history);
   expect(botTimelineEntries({ ...view, citationActive: false })).toEqual([
-    approval,
+    ...attention,
     ...entries.slice(-30),
   ]);
 });

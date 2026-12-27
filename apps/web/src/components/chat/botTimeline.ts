@@ -5,6 +5,8 @@ const attentionTypes = new Set([
   "user_input_request",
   "secret_request",
   "link_request",
+  "feedback_request",
+  "handoff_request",
   "error",
   "thread_created",
 ]);
