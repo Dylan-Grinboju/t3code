@@ -9,19 +9,65 @@ import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { type ThreadPopout, useThreadPopoutStore } from "../../threadPopoutStore";
+import { botSettingsThreadAtom, openBotSettings } from "./botSettingsState";
 import { makeThreadFixture } from "../../test-fixtures";
 import { useQuietThreadShell, useQuietThreadShells } from "../../state/entities";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { disarmFreshSession, readFreshSessionArm } from "../chat/freshSessionArms";
-import { BotSettingsDialog } from "./BotSettingsDialog";
+import { BotSettingsDialog, BotSettingsDialogHost } from "./BotSettingsDialog";
 import { useState } from "react";
 
 vi.mock("../../state/entities", { spy: true });
 vi.mock("../../state/session", { spy: true });
 vi.mock("../../state/use-orchestration-command", { spy: true });
+
+it("opens bot settings in the working window and cancels if that window closes", async () => {
+  const shell = makeThreadFixture();
+  const ref = scopeThreadRef(shell.environmentId, shell.id);
+  vi.mocked(useQuietThreadShell).mockReturnValue(shell);
+  vi.mocked(useQuietThreadShells).mockReturnValue([]);
+  vi.mocked(useEnvironmentScope).mockReturnValue(true);
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  const popups = frame.contentDocument!.body.appendChild(
+    frame.contentDocument!.createElement("div"),
+  );
+  const popout = {
+    key: scopedThreadKey(ref),
+    threadRef: ref,
+    window: frame.contentWindow!,
+    popups,
+    name: "settings",
+    chat: frame.contentDocument!.body,
+    ChatView: () => <div />,
+    stopMirroringStyles: () => {},
+  } satisfies ThreadPopout;
+  const reset = () => useThreadPopoutStore.setState({ popouts: [], workingKey: null });
+  using _cleanup = {
+    [Symbol.dispose]: () => {
+      reset();
+      appAtomRegistry.set(botSettingsThreadAtom, null);
+      frame.remove();
+    },
+  };
+  useThreadPopoutStore.setState({ popouts: [popout], workingKey: popout.key });
+  openBotSettings(ref);
+  await using _screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <BotSettingsDialogHost />
+    </RegistryContext.Provider>,
+  );
+  expect(popups.querySelector('[role="dialog"]')).not.toBeNull();
+  await act(() => useThreadPopoutStore.setState({ workingKey: null }));
+  expect(popups.querySelector('[role="dialog"]')).not.toBeNull();
+  await act(reset);
+  expect(appAtomRegistry.get(botSettingsThreadAtom)).toBeNull();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
 
 it("keeps settings when disabling is canceled and removes them only after confirmation", async () => {
   const shell = makeThreadFixture({

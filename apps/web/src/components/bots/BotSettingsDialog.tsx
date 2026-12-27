@@ -34,6 +34,7 @@ import {
 import { botSettingsThreadAtom } from "./botSettingsState";
 import { BotSkillPicker } from "./BotSkillPicker";
 import { BotIconColorPicker } from "./BotIconColorPicker";
+import { DialogWindow } from "../DialogWindow";
 
 function workStatePathKey(path: string) {
   return normalizeProjectPathForComparison(path.trim().replace(/^(?:\.[/\\])+/u, ""));
@@ -41,13 +42,13 @@ function workStatePathKey(path: string) {
 
 export function BotSettingsDialogHost() {
   const threadRef = useAtomValue(botSettingsThreadAtom);
-  return threadRef ? (
-    <BotSettingsDialog
-      key={`${threadRef.environmentId}:${threadRef.threadId}`}
-      threadRef={threadRef}
-      onClose={() => appAtomRegistry.set(botSettingsThreadAtom, null)}
-    />
-  ) : null;
+  if (!threadRef) return null;
+  const close = () => appAtomRegistry.set(botSettingsThreadAtom, null);
+  return (
+    <DialogWindow key={scopedThreadKey(threadRef)} onWindowClosed={close}>
+      <BotSettingsDialog threadRef={threadRef} onClose={close} />
+    </DialogWindow>
+  );
 }
 
 export function BotSettingsDialog({
