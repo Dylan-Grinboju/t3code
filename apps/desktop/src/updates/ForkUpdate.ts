@@ -4,6 +4,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 
 import type { DesktopForkUpdateState } from "@t3tools/contracts/ipc";
+import { parseForkReleaseTag } from "@t3tools/shared/forkRelease";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -40,7 +41,6 @@ const decodeManifest = Schema.decodeEffect(ManifestJson);
 const encodeManifest = Schema.encodeEffect(ManifestJson);
 
 const REPOSITORY_NAME = /^[\w.-]+\/[\w.-]+$/;
-const RELEASE_TAG = /^v\d+\.\d+\.\d+\+sidebar\.\d+$/;
 
 export interface ForkUpdateHost {
   readonly dir: string;
@@ -110,6 +110,8 @@ const readManifest = Effect.fn("ForkUpdate.readManifest")(function* (dir: string
     const manifest = yield* fs
       .readFileString(path.join(dir, MANIFEST))
       .pipe(Effect.flatMap(decodeManifest));
+    const now = yield* Clock.currentTimeMillis;
+    if (now - manifest.downloadedAt >= FORK_UPDATE_KEEP_MS) return null;
     return (yield* fs.exists(path.join(dir, manifest.file))) ? manifest : null;
   }).pipe(Effect.orElseSucceed((): Manifest | null => null));
 });
@@ -150,8 +152,7 @@ export const getForkUpdateState = Effect.fn("ForkUpdate.getState")(function* (
   if (installing !== null) return state("installing", { tag: installing });
   if (inFlight !== null) return state("downloading", { tag: inFlight.tag });
   const manifest = yield* readManifest(host.dir);
-  const now = yield* Clock.currentTimeMillis;
-  if (manifest !== null && now - manifest.downloadedAt < FORK_UPDATE_KEEP_MS) {
+  if (manifest !== null) {
     return state("downloaded", {
       tag: manifest.tag,
       downloadedAt: manifest.downloadedAt,
@@ -188,7 +189,7 @@ export const checkLatestForkRelease = Effect.fn("ForkUpdate.checkLatest")(functi
     location?.origin !== "https://github.com" ||
     location.pathname.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase() ||
     tag === undefined ||
-    !RELEASE_TAG.test(tag)
+    !parseForkReleaseTag(tag)
   ) {
     return yield* new ForkUpdateError({ message: "GitHub did not return a fork release." });
   }
@@ -255,7 +256,7 @@ export const downloadForkUpdate = Effect.fn("ForkUpdate.download")(function* (
     if (!REPOSITORY_NAME.test(repository)) {
       return state("failed", { tag, message: "Invalid release repository." });
     }
-    if (!RELEASE_TAG.test(tag)) {
+    if (!parseForkReleaseTag(tag)) {
       return state("failed", { tag, message: "Invalid fork release tag." });
     }
     failure = null;

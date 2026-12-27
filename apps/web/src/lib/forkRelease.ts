@@ -1,6 +1,7 @@
 import { type MessageResolver } from "../i18n/messages";
 import { msg, getMessages, mSource } from "gt-react";
 import type { DesktopForkUpdateState } from "@t3tools/contracts/ipc";
+import { isNewerForkRelease, parseForkReleaseTag } from "@t3tools/shared/forkRelease";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
 import { useSyncExternalStore } from "react";
 
@@ -40,7 +41,7 @@ interface Snapshot {
   readonly local: DesktopForkUpdateState | null;
 }
 
-const canCheck = Boolean(FORK_RELEASE_TAG && REPOSITORY);
+const canCheck = Boolean(parseForkReleaseTag(FORK_RELEASE_TAG) && REPOSITORY);
 let snapshot: Snapshot = {
   status: canCheck ? { kind: "checking", latest: null } : { kind: "unsupported" },
   local: null,
@@ -76,7 +77,9 @@ async function fetchLatestRelease(signal: AbortSignal): Promise<ForkRelease> {
   if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
   const body: unknown = await response.json();
   const { tag_name: tag, html_url: url } = (body ?? {}) as Record<string, unknown>;
-  if (typeof tag !== "string" || typeof url !== "string") throw new Error("Unexpected release");
+  if (typeof tag !== "string" || !parseForkReleaseTag(tag) || typeof url !== "string") {
+    throw new Error("Unexpected release");
+  }
   return { tag, url };
 }
 
@@ -114,12 +117,22 @@ export async function checkForkReleaseFromButton() {
   });
 }
 
-function applyLocal(local: DesktopForkUpdateState) {
+function downloadedUpdate(local: DesktopForkUpdateState | null) {
+  return local?.status === "downloaded" &&
+    local.tag &&
+    isNewerForkRelease(local.tag, FORK_RELEASE_TAG)
+    ? local.tag
+    : null;
+}
+
+function applyLocal(local: DesktopForkUpdateState, discardObsolete = true) {
   if (expiryTimer !== null) clearTimeout(expiryTimer);
   expiryTimer = null;
-  // The running build is the download: the install already happened.
-  if (local.status === "downloaded" && local.tag === FORK_RELEASE_TAG) {
-    void forkUpdateBridge()?.discard().then(applyLocal);
+  // A manual upgrade can leave a previous installer behind. A locked file may survive cleanup.
+  if (discardObsolete && local.status === "downloaded" && !downloadedUpdate(local)) {
+    void forkUpdateBridge()
+      ?.discard()
+      .then((next) => applyLocal(next, false));
     return;
   }
   if (local.status === "downloaded" && local.downloadedAt !== null) {
@@ -131,11 +144,9 @@ function applyLocal(local: DesktopForkUpdateState) {
 }
 
 function replaceStaleDownload() {
-  if (snapshot.status.kind !== "checked") return;
-  const newer = newerForkRelease(snapshot.status);
-  if (newer && snapshot.local?.status === "downloaded" && snapshot.local.tag !== newer.tag) {
-    void downloadForkRelease(newer.tag, true);
-  }
+  if (snapshot.status.kind !== "checked" || !downloadedUpdate(snapshot.local)) return;
+  const newer = newerForkRelease(snapshot);
+  if (newer) void downloadForkRelease(newer.tag, true);
 }
 
 function refreshLocal() {
@@ -143,7 +154,7 @@ function refreshLocal() {
   if (!canCheck || !bridge) return;
   void bridge.getState().then(async (local) => {
     applyLocal(local);
-    if (local.status === "downloaded" && local.message && local.tag !== FORK_RELEASE_TAG) {
+    if (local.message && downloadedUpdate(local)) {
       const m = await getMessages();
       toastManager.add({
         type: "error",
@@ -184,14 +195,15 @@ export function useForkReleaseChecking() {
   return useSyncExternalStore(subscribe, () => snapshot.status.kind === "checking");
 }
 
-function newerForkRelease(current: ForkReleaseStatus): ForkRelease | null {
-  const latest = latestOf(current);
-  return latest && latest.tag !== FORK_RELEASE_TAG ? latest : null;
+function newerForkRelease(current: Snapshot): ForkRelease | null {
+  const latest = latestOf(current.status);
+  const baseline = downloadedUpdate(current.local) ?? FORK_RELEASE_TAG;
+  return latest && isNewerForkRelease(latest.tag, baseline) ? latest : null;
 }
 
 export function resolveForkUpdateAction(current: Snapshot): ForkUpdateAction | null {
   if (current.status.kind === "unsupported") return null;
-  const newer = newerForkRelease(current.status);
+  const newer = newerForkRelease(current);
   const local = current.local;
   if (local?.status === "installing" && local.tag) {
     return { kind: "install", tag: local.tag, busy: true };
@@ -201,9 +213,8 @@ export function resolveForkUpdateAction(current: Snapshot): ForkUpdateAction | n
     return { kind: "download", release, busy: true };
   }
   // A newer release than the downloaded one replaces it.
-  if (local?.status === "downloaded" && local.tag && (!newer || newer.tag === local.tag)) {
-    return { kind: "install", tag: local.tag, busy: false };
-  }
+  const downloaded = downloadedUpdate(local);
+  if (downloaded && !newer) return { kind: "install", tag: downloaded, busy: false };
   if (newer) {
     return local === null || local.status === "unsupported"
       ? { kind: "open", release: newer }

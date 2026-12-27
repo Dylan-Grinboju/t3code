@@ -1,5 +1,5 @@
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
-import { compareSemverVersions } from "@t3tools/shared/semver";
+import { isNewerForkRelease, parseForkReleaseTag } from "@t3tools/shared/forkRelease";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
@@ -50,20 +50,22 @@ export const makeRemoteForkUpdate = Effect.fn("makeRemoteForkUpdate")(function* 
     const { tag } = yield* checkLatestForkRelease(build.repository).pipe(
       Effect.mapError(() => "Could not check the latest fork release."),
     );
-    const [version, revision] = tag.slice(1).split("+sidebar.");
-    const currentRevision = build.tag.split("+sidebar.")[1];
-    if (!version || !revision || !currentRevision) {
+    const latest = parseForkReleaseTag(tag);
+    if (!latest || parseForkReleaseTag(build.tag)?.version !== state.currentVersion) {
       return yield* Effect.fail("Invalid fork release tag.");
     }
-    const order = compareSemverVersions(version, state.currentVersion);
-    if (order < 0 || (order === 0 && Number(revision) <= Number(currentRevision))) return null;
-    if (state.notAppliedVersion === version && order !== 0) {
+    if (!isNewerForkRelease(tag, build.tag)) return null;
+    const { version } = latest;
+    if (state.notAppliedVersion === version && version !== state.currentVersion) {
       return yield* Effect.fail(
         `Update ${version} did not apply. Retry it from the desktop app there.`,
       );
     }
     const cached = yield* getForkUpdateState(host);
     if (cached.status === "installing") return yield* Effect.fail("A fork install is in progress.");
+    if (cached.status === "downloaded" && cached.tag && isNewerForkRelease(cached.tag, tag)) {
+      return yield* Effect.fail("The downloaded fork release is newer than the published release.");
+    }
     const download =
       cached.status === "downloaded" && cached.tag === tag
         ? cached

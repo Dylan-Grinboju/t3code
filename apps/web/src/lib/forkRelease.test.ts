@@ -27,17 +27,17 @@ const downloaded = (tag: string): DesktopForkUpdateState => ({
   message: null,
 });
 
-async function createFixture(useDesktopCheck = false) {
+async function createFixture(useDesktopCheck = false, runningTag = "v1.0.0+sidebar.1") {
   vi.resetModules();
   vi.clearAllMocks();
   vi.useFakeTimers({ now: 1_800_000_000_000 });
-  vi.stubEnv("VITE_FORK_RELEASE_TAG", "v1+sidebar.1");
+  vi.stubEnv("VITE_FORK_RELEASE_TAG", runningTag);
   vi.stubEnv("T3CODE_DESKTOP_UPDATE_REPOSITORY", "owner/repo");
   const local = deferred<DesktopForkUpdateState>();
   const download = deferred<DesktopForkUpdateState>();
   const checkLatest = vi.fn(async () => ({
-    tag: "v1+sidebar.3",
-    url: "https://github.com/owner/repo/releases/tag/v1%2Bsidebar.3",
+    tag: "v1.0.0+sidebar.3",
+    url: "https://github.com/owner/repo/releases/tag/v1.0.0%2Bsidebar.3",
   }));
   const bridge = {
     ...(useDesktopCheck ? { checkLatest } : {}),
@@ -52,7 +52,10 @@ async function createFixture(useDesktopCheck = false) {
     install: vi.fn(),
   };
   const fetchRelease = vi.fn(async () =>
-    Response.json({ tag_name: "v1+sidebar.3", html_url: "https://github.com/owner/repo/releases" }),
+    Response.json({
+      tag_name: "v1.0.0+sidebar.3",
+      html_url: "https://github.com/owner/repo/releases",
+    }),
   );
   vi.stubGlobal("fetch", fetchRelease);
   vi.stubGlobal("window", { desktopBridge: { forkUpdate: bridge } });
@@ -67,7 +70,7 @@ async function createFixture(useDesktopCheck = false) {
     if (
       local?.status === "failed" ||
       local?.status === "installing" ||
-      (local?.status === "downloaded" && local.tag === "v1+sidebar.3")
+      (local?.status === "downloaded" && local.tag === "v1.0.0+sidebar.3")
     ) {
       downloadSettled.resolve();
     }
@@ -99,32 +102,76 @@ it("checks for the latest fork release through the desktop bridge without browse
   expect(fixture.fetchRelease).not.toHaveBeenCalled();
   expect(fixture.getSnapshot().status).toMatchObject({
     kind: "checked",
-    latest: { tag: "v1+sidebar.3" },
+    latest: { tag: "v1.0.0+sidebar.3" },
   });
 });
 
 describe("fork release downloads", () => {
+  it("does not offer a downgrade from the feed or from a previous download", async () => {
+    using fixture = await createFixture(false, "v1.0.0+sidebar.10");
+    const locked = downloaded("v0.9.9+sidebar.99");
+    fixture.bridge.discard.mockResolvedValueOnce(locked);
+    fixture.local.resolve(locked);
+    await fixture.release.checkForkReleaseFromButton();
+
+    expect(fixture.release.resolveForkUpdateAction(fixture.getSnapshot())).toEqual({
+      kind: "check",
+      busy: false,
+    });
+    expect(fixture.bridge.discard).toHaveBeenCalledTimes(1);
+    expect(fixture.bridge.download).not.toHaveBeenCalled();
+  });
+
+  it("keeps a verified download when the release feed falls behind", async () => {
+    using fixture = await createFixture();
+    fixture.local.resolve(downloaded("v1.0.0+sidebar.10"));
+    await fixture.release.checkForkReleaseFromButton();
+
+    expect(fixture.bridge.discard).not.toHaveBeenCalled();
+    expect(fixture.release.resolveForkUpdateAction(fixture.getSnapshot())).toEqual({
+      kind: "install",
+      tag: "v1.0.0+sidebar.10",
+      busy: false,
+    });
+  });
+
+  it("reports a failed check for a non-fork release without replacing the download", async () => {
+    using fixture = await createFixture();
+    await fixture.release.checkForkReleaseFromButton();
+    fixture.fetchRelease.mockResolvedValue(
+      Response.json({ tag_name: "v2.0.0", html_url: "https://github.com/owner/repo/releases" }),
+    );
+    fixture.local.resolve(downloaded("v1.0.0+sidebar.3"));
+    await fixture.release.checkForkReleaseFromButton();
+
+    expect(fixture.getSnapshot().status.kind).toBe("failed");
+    expect(fixture.bridge.discard).not.toHaveBeenCalled();
+  });
+
   it.each(["local first", "release first"])(
     "replaces a stale download when the latest release is detected (%s)",
     async (order) => {
       using fixture = await createFixture();
       if (order === "release first") await fixture.release.checkForkReleaseFromButton();
-      fixture.local.resolve(downloaded("v1+sidebar.2"));
+      fixture.local.resolve(downloaded("v1.0.0+sidebar.2"));
       await fixture.release.checkForkReleaseFromButton();
 
       expect(fixture.bridge.discard).toHaveBeenCalledTimes(1);
-      expect(fixture.bridge.download).toHaveBeenCalledExactlyOnceWith("owner/repo", "v1+sidebar.3");
+      expect(fixture.bridge.download).toHaveBeenCalledExactlyOnceWith(
+        "owner/repo",
+        "v1.0.0+sidebar.3",
+      );
       expect(fixture.release.resolveForkUpdateAction(fixture.getSnapshot())).toMatchObject({
         kind: "download",
-        release: { tag: "v1+sidebar.3" },
+        release: { tag: "v1.0.0+sidebar.3" },
         busy: true,
       });
 
-      fixture.download.resolve(downloaded("v1+sidebar.3"));
+      fixture.download.resolve(downloaded("v1.0.0+sidebar.3"));
       await fixture.downloadSettled;
       expect(fixture.release.resolveForkUpdateAction(fixture.getSnapshot())).toEqual({
         kind: "install",
-        tag: "v1+sidebar.3",
+        tag: "v1.0.0+sidebar.3",
         busy: false,
       });
       expect(fixture.bridge.install).not.toHaveBeenCalled();
@@ -133,7 +180,7 @@ describe("fork release downloads", () => {
 
   it.each(["same release", "failed check"])("keeps the download after %s", async (scenario) => {
     using fixture = await createFixture();
-    fixture.local.resolve(downloaded("v1+sidebar.3"));
+    fixture.local.resolve(downloaded("v1.0.0+sidebar.3"));
     if (scenario === "failed check") fixture.fetchRelease.mockRejectedValue(new Error("Offline"));
     await fixture.release.checkForkReleaseFromButton();
 
@@ -141,7 +188,7 @@ describe("fork release downloads", () => {
     expect(fixture.bridge.download).not.toHaveBeenCalled();
     expect(fixture.release.resolveForkUpdateAction(fixture.getSnapshot())).toEqual({
       kind: "install",
-      tag: "v1+sidebar.3",
+      tag: "v1.0.0+sidebar.3",
       busy: false,
     });
   });
@@ -150,23 +197,23 @@ describe("fork release downloads", () => {
     using fixture = await createFixture();
     const firstDownload = deferred<DesktopForkUpdateState>();
     fixture.bridge.download.mockReturnValueOnce(firstDownload.promise);
-    fixture.local.resolve({ ...downloaded("v1+sidebar.2"), status: "downloading" });
+    fixture.local.resolve({ ...downloaded("v1.0.0+sidebar.2"), status: "downloading" });
     await fixture.release.checkForkReleaseFromButton();
     expect(fixture.bridge.discard).not.toHaveBeenCalled();
 
-    firstDownload.resolve(downloaded("v1+sidebar.2"));
+    firstDownload.resolve(downloaded("v1.0.0+sidebar.2"));
     await firstDownload.promise;
     await fixture.release.checkForkReleaseFromButton();
     expect(fixture.bridge.discard).toHaveBeenCalledTimes(1);
     expect(fixture.bridge.download.mock.calls).toEqual([
-      ["owner/repo", "v1+sidebar.2"],
-      ["owner/repo", "v1+sidebar.3"],
+      ["owner/repo", "v1.0.0+sidebar.2"],
+      ["owner/repo", "v1.0.0+sidebar.3"],
     ]);
   });
 
   it("offers a retry if the replacement download fails", async () => {
     using fixture = await createFixture();
-    fixture.local.resolve(downloaded("v1+sidebar.2"));
+    fixture.local.resolve(downloaded("v1.0.0+sidebar.2"));
     await fixture.release.checkForkReleaseFromButton();
     fixture.download.reject(new Error("Offline"));
     await fixture.downloadSettled;
@@ -174,7 +221,7 @@ describe("fork release downloads", () => {
     expect(fixture.getSnapshot().local).toMatchObject({ status: "failed", message: "Offline" });
     expect(fixture.release.resolveForkUpdateAction(fixture.getSnapshot())).toMatchObject({
       kind: "download",
-      release: { tag: "v1+sidebar.3" },
+      release: { tag: "v1.0.0+sidebar.3" },
       busy: false,
     });
     expect(fixture.bridge.download).toHaveBeenCalledTimes(1);
@@ -184,7 +231,7 @@ describe("fork release downloads", () => {
     "does not replace an update that is %s",
     async (status) => {
       using fixture = await createFixture();
-      fixture.local.resolve({ ...downloaded("v1+sidebar.2"), status });
+      fixture.local.resolve({ ...downloaded("v1.0.0+sidebar.2"), status });
       await fixture.release.checkForkReleaseFromButton();
 
       expect(fixture.bridge.discard).not.toHaveBeenCalled();
@@ -196,8 +243,8 @@ describe("fork release downloads", () => {
     "does not download over a previous update that remains %s after discard",
     async (status) => {
       using fixture = await createFixture();
-      fixture.bridge.discard.mockResolvedValue({ ...downloaded("v1+sidebar.2"), status });
-      fixture.local.resolve(downloaded("v1+sidebar.2"));
+      fixture.bridge.discard.mockResolvedValue({ ...downloaded("v1.0.0+sidebar.2"), status });
+      fixture.local.resolve(downloaded("v1.0.0+sidebar.2"));
       await fixture.release.checkForkReleaseFromButton();
 
       expect(fixture.bridge.download).not.toHaveBeenCalled();
