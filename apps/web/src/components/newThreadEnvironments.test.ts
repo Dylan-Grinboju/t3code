@@ -1,26 +1,51 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
-import { cycleNewThreadEnvironment, scopeNewThreadPickerEntries } from "./newThreadEnvironments";
+import {
+  buildSidebarProjectPickerEntries,
+  buildSidebarProjectSnapshots,
+} from "../sidebarProjectGrouping";
+import { cycleNewThreadEnvironment, isNewThreadEnvironmentShown } from "./newThreadEnvironments";
 
 const local = EnvironmentId.make("local");
 const mac = EnvironmentId.make("mac");
 
-const member = (environmentId: EnvironmentId, name: string) => ({ environmentId, name });
-const entry = (...members: ReturnType<typeof member>[]) => ({
-  group: { memberProjects: members },
-  targetProject: members[0]!,
+const member = (environmentId: EnvironmentId, name: string, archivedAt: string | null = null) => ({
+  id: ProjectId.make(name),
+  environmentId,
+  title: name,
+  workspaceRoot: "/" + name,
+  defaultModelSelection: null,
+  scripts: [],
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  archivedAt,
+  repositoryIdentity: name.startsWith("repo@")
+    ? {
+        canonicalKey: "github.com/example/repo",
+        locator: {
+          source: "git-remote" as const,
+          remoteName: "origin",
+          remoteUrl: "https://github.com/example/repo.git",
+        },
+      }
+    : null,
 });
 
-const localOnly = entry(member(local, "t3code"));
-const macOnly = entry(member(mac, "scratch"));
-const shared = entry(member(mac, "repo@mac"), member(local, "repo@local"));
-const entries = [localOnly, macOnly, shared];
+const groups = buildSidebarProjectSnapshots({
+  projects: [
+    member(local, "t3code"),
+    member(mac, "scratch"),
+    member(mac, "repo@mac"),
+    member(local, "repo@archived", "2026-01-02T00:00:00.000Z"),
+    member(local, "repo@local"),
+  ],
+  settings: { sidebarProjectGroupingMode: "repository", sidebarProjectGroupingOverrides: {} },
+  primaryEnvironmentId: mac,
+  resolveEnvironmentLabel: () => null,
+});
 
-const targets = (scoped: ReadonlyArray<(typeof entries)[number]>) =>
-  scoped.map((scopedEntry) => scopedEntry.targetProject.name);
-
-describe("scopeNewThreadPickerEntries", () => {
+describe("new thread machine scope", () => {
   it.each([
     {
       name: "hides a machine until the user searches",
@@ -43,7 +68,12 @@ describe("scopeNewThreadPickerEntries", () => {
       expected: ["t3code", "repo@local"],
     },
   ])("$name", ({ scope, expected }) => {
-    expect(targets(scopeNewThreadPickerEntries(entries, scope))).toEqual(expected);
+    const entries = buildSidebarProjectPickerEntries({
+      groups,
+      preferredProjectRef: null,
+      includeEnvironment: (id) => isNewThreadEnvironmentShown(id, scope),
+    });
+    expect(entries.map((entry) => entry.targetProject.id)).toEqual(expected);
   });
 });
 

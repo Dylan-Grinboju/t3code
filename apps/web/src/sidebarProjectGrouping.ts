@@ -293,12 +293,17 @@ export function buildSidebarProjectSnapshots(
 export function buildSidebarProjectPickerEntries(input: {
   groups: ReadonlyArray<SidebarProjectSnapshot>;
   preferredProjectRef: ScopedProjectRef | null;
+  includeEnvironment?: (id: EnvironmentId, group: SidebarProjectSnapshot) => boolean;
   /** Moves an entry off a machine that has no provider when another of its machines has one. */
   hasReadyProvider?: (project: SidebarProjectGroupMember) => boolean | null;
 }) {
   const preferredProjectRef = input.preferredProjectRef;
   const entries = input.groups.flatMap((group): SidebarProjectPickerEntry[] => {
-    const members = group.memberProjects.filter(isPickableProjectMember);
+    const members = group.memberProjects.filter(
+      (project) =>
+        isPickableProjectMember(project) &&
+        (input.includeEnvironment?.(project.environmentId, group) ?? true),
+    );
     const isPreferred = preferredProjectRef
       ? group.memberProjectRefs.some(
           (projectRef) =>
