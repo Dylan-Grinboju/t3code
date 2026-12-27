@@ -10,6 +10,7 @@ import {
   useForkReleaseStatus,
   type ForkUpdateAction,
 } from "../../lib/forkRelease";
+import { ForkCodexLimitSettings } from "./ForkCodexLimitSettings";
 import { ThreadMotionSettings } from "./ThreadMotionSettings";
 import { useTypeToCite } from "../../lib/forkTypeToCite";
 import { ensureLocalApi } from "../../localApi";
@@ -32,6 +33,12 @@ import { YosiGroupImportSetting } from "./YosiGroupImportSetting";
 const FORK_REPOSITORY_URL = "https://github.com/Dylan-Grinboju/t3code";
 
 const FORK_FEATURES = [
+  {
+    title: msg("Codex subagent limits"),
+    description: msg(
+      "Under Codex, turn on limits by reasoning effort. Switch effort in the model picker to change how many subagents can work at once.",
+    ),
+  },
   {
     title: msg("Thread animations"),
     description: msg(
@@ -366,6 +373,9 @@ export function ForkSettingsPanel() {
       </SettingsSection>
       <SettingsSection id="fork-panel-tabs" title={gt`Panel tabs`}>
         <PanelTabSettings />
+      </SettingsSection>
+      <SettingsSection id="fork-codex" title="Codex">
+        <ForkCodexLimitSettings />
       </SettingsSection>
       <SettingsSection id="fork-chat" title={gt`Chat`}>
         <ThreadMotionSettings />

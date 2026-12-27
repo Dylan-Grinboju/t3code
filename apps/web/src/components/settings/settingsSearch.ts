@@ -444,6 +444,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["hide machine computer environment remote projects new thread picker ctrl tab"],
   },
   {
+    id: "fork-codex-limits",
+    title: msg("Subagent limits by reasoning effort"),
+    to: "/settings/fork",
+    searchTerms: [
+      "codex concurrency parallel delegation agents subagents max ultra high persistent threads",
+    ],
+  },
+  {
     id: "fork-thread-motion",
     title: msg("Thread animations"),
     to: "/settings/fork",

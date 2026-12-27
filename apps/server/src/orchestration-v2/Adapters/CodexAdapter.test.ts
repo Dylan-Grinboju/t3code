@@ -32,7 +32,11 @@ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
-import { CodexSettings, ServerSettingsError } from "@t3tools/contracts/settings";
+import {
+  CodexSettings,
+  DEFAULT_SERVER_SETTINGS,
+  ServerSettingsError,
+} from "@t3tools/contracts/settings";
 import { assert, describe, it } from "@effect/vitest";
 import * as CodexError from "effect-codex-app-server/errors";
 import * as CodexSchema from "effect-codex-app-server/schema";
@@ -3328,6 +3332,72 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
           .map((item) => item.path),
         paths,
       );
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("reloads a Codex thread only when its effective subagent limit changes", () =>
+    Effect.gen(function* () {
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const limits = { ...DEFAULT_SERVER_SETTINGS.codexSubagentLimits, enabled: true, ultra: 23 };
+      yield* settings.updateSettings({ codexSubagentLimits: limits });
+      const key = "agents.max_concurrent_threads_per_session";
+      const loads: Array<unknown> = [];
+      const { thread } = yield* openCodexHarness({
+        scenario: "codex-effort-limits",
+        models: Effect.succeed([
+          {
+            slug: CODEX_TEST_MODEL_SELECTION.model,
+            name: CODEX_TEST_MODEL_SELECTION.model,
+            isCustom: false,
+            capabilities: {
+              optionDescriptors: [
+                {
+                  id: "reasoningEffort",
+                  label: "Reasoning",
+                  type: "select",
+                  currentValue: "high",
+                  options: [
+                    { id: "high", label: "High" },
+                    { id: "ultra", label: "Ultra" },
+                  ],
+                },
+              ],
+            },
+          },
+        ]),
+        client: {
+          onRequest: (method, params, ctrl, fallback) => {
+            if (method === "thread/start" || method === "thread/resume") {
+              loads.push((params as { config: Record<string, unknown> }).config[key]);
+            }
+            if (method === "thread/unsubscribe") {
+              return ctrl
+                .emitNotification("thread/closed", {
+                  threadId: (params as { threadId: string }).threadId,
+                })
+                .pipe(Effect.as({ status: "unsubscribed" }));
+            }
+            return fallback();
+          },
+        },
+      });
+      const ultra = {
+        modelSelection: {
+          ...CODEX_TEST_MODEL_SELECTION,
+          options: [{ id: "reasoningEffort", value: "ultra" }],
+        },
+      };
+      yield* thread.turn("Start.");
+      yield* thread.turn("Delegate.", ultra);
+      yield* thread.turn("Continue.", ultra);
+      yield* settings.updateSettings({ codexSubagentLimits: { ...limits, ultra: 9 } });
+      yield* thread.turn("Continue with fewer agents.", ultra);
+      yield* thread.turn("Back to High.");
+      yield* settings.updateSettings({
+        codexSubagentLimits: DEFAULT_SERVER_SETTINGS.codexSubagentLimits,
+      });
+      yield* thread.turn("Restore Codex defaults.");
+      assert.deepEqual(loads, [3, 23, 9, 3, undefined]);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 

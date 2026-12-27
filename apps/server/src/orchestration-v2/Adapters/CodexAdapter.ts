@@ -157,6 +157,7 @@ import * as PortScanner from "../../preview/PortScanner.ts";
 import * as WindowsProcessEnvironment from "../../process/windowsProcessEnvironment.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
+import { CODEX_LIMIT_KEY, codexSubagentLimit } from "./ForkCodexLimits.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import {
@@ -1956,6 +1957,7 @@ function codexMcpServerNames(config: {
 }
 
 function codexThreadRuntimeParams(input: {
+  readonly subagentLimit?: number | undefined;
   readonly threadId: ThreadId | null;
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly mcpServerNames?: CodexMcpServerNames;
@@ -2008,6 +2010,7 @@ function codexThreadRuntimeParams(input: {
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
     config: {
       ...CODEX_THREAD_CONFIG,
+      ...(input.subagentLimit === undefined ? {} : { [CODEX_LIMIT_KEY]: input.subagentLimit }),
       ...(input.mcpToolRefresh ? CODEX_MCP_TOOL_REFRESH_CONFIG : {}),
       ...(!input.backgroundCompaction
         ? {}
@@ -2629,6 +2632,25 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
 ) {
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const readLimits = serverSettings.getSettings.pipe(
+    Effect.map((settings) => settings.codexSubagentLimits),
+    Effect.orElseSucceed(() => undefined),
+  );
+  const loadReasoning = Effect.fn("CodexAdapter.loadReasoning")(function* (
+    selection: ModelSelection | undefined,
+  ) {
+    const reasoningEffort =
+      selection === undefined
+        ? undefined
+        : codexReasoningEffort(
+            adapterOptions.models === undefined ? [] : yield* adapterOptions.models,
+            selection,
+          );
+    return {
+      reasoningEffort,
+      subagentLimit: codexSubagentLimit(yield* readLimits, reasoningEffort),
+    };
+  });
   // The elicitation handler shows T3 Code's own requests and passes on the person's answer to each.
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
   const gatewaySignInRequired = (threadId: ThreadId, server: string) =>
@@ -3043,7 +3065,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         // fails every turn once one names a stdio MCP server the config no longer defines.
         const loadedConfig = new Map<
           string,
-          { servers: ReadonlySet<string>; backgroundCompaction: boolean; hasT3Mcp: boolean }
+          {
+            servers: ReadonlySet<string>;
+            backgroundCompaction: boolean;
+            hasT3Mcp: boolean;
+            subagentLimit: number | undefined;
+          }
         >();
         // Codex answers thread/archive for an archived thread with "no rollout found".
         const archivedThreads = new Set<string>();
@@ -3052,6 +3079,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           names: CodexMcpServerNames,
           backgroundCompaction: boolean,
           hasT3Mcp: boolean,
+          subagentLimit: number | undefined,
         ) => {
           const previous = loadedConfig.get(id);
           loadedConfig.set(id, {
@@ -3059,6 +3087,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             // An in-place resume cannot change async compaction.
             backgroundCompaction: previous?.backgroundCompaction ?? backgroundCompaction,
             hasT3Mcp: previous?.hasT3Mcp ?? hasT3Mcp,
+            subagentLimit: previous === undefined ? subagentLimit : previous.subagentLimit,
           });
         };
         /** Codex acceptForSession covers only the exact command or patch, not future commands. */
@@ -9417,11 +9446,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             Effect.tap(() =>
               Effect.sync(() => {
                 archivedThreads.delete(threadId);
+                const limit = params.config[CODEX_LIMIT_KEY];
                 recordLoad(
                   threadId,
                   mcpServerNames,
                   Object.hasOwn(params.config, "features.async_compaction"),
                   Object.hasOwn(params.config, `mcp_servers.${CODEX_T3_MCP_SERVER}`),
+                  typeof limit === "number" ? limit : undefined,
                 );
               }),
             ),
@@ -9511,17 +9542,25 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const configuredReasoningSummary = config?.model_reasoning_summary ?? undefined;
             const mcpServerNames = config === undefined ? undefined : codexMcpServerNames(config);
             const pinned = loadedConfig.get(threadId);
+            const reasoningEffort = codexReasoningEffort(models, turnInput.modelSelection);
+            const subagentLimit = codexSubagentLimit(yield* readLimits, reasoningEffort);
             const asyncCompaction = yield* backgroundCompactionEnabled;
+            if (pinned !== undefined && pinned.subagentLimit !== subagentLimit && !mcpServerNames) {
+              return yield* toProtocolError(
+                "Cannot apply the new subagent limit until Codex configuration is available. Retry the turn.",
+              );
+            }
             // Reloading without the server list would lose the user's disabled MCP overrides.
             if (
               pinned !== undefined &&
               mcpServerNames !== undefined &&
-              (pinned.backgroundCompaction !== asyncCompaction ||
+              (pinned.subagentLimit !== subagentLimit ||
+                pinned.backgroundCompaction !== asyncCompaction ||
                 (mcpSession !== undefined && !pinned.hasT3Mcp) ||
                 [...pinned.servers].some((name) => !mcpServerNames.all.includes(name)))
             ) {
               // Only a fresh load drops the removed server's override, adds T3's servers after a
-              // background load without them, or changes async compaction.
+              // background load without them, or changes compaction or the agent limit.
               // Like withLoadedThread, resume with the thread's saved model and cwd.
               yield* unsubscribeNativeThread(threadId);
               loadedConfig.delete(threadId);
@@ -9538,7 +9577,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     mcpServerNames,
                   ),
                   mcpServerNames,
-                  reasoningEffort: codexReasoningEffort(models, turnInput.modelSelection),
+                  reasoningEffort,
+                  subagentLimit,
                 }),
               }).pipe(withAppServerDeadline("thread/resume"));
             }
@@ -10215,11 +10255,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                       ]),
                     ),
                   ),
-                  adapterOptions.models ?? Effect.succeed([]),
+                  loadReasoning(threadInput.modelSelection),
                   backgroundCompactionEnabled,
                 ]),
               ),
-              Effect.flatMap(([[mcpSession, mcpServerNames], models, backgroundCompaction]) =>
+              Effect.flatMap(([[mcpSession, mcpServerNames], reasoning, backgroundCompaction]) =>
                 client
                   .request("thread/start", {
                     ...codexThreadRuntimeParams({
@@ -10231,7 +10271,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                       mcpServerNames,
                       modelSelection: threadInput.modelSelection,
                       runtimePolicy: threadInput.runtimePolicy,
-                      reasoningEffort: codexReasoningEffort(models, threadInput.modelSelection),
+                      ...reasoning,
                     }),
                     threadSource: IdAllocator.isDelegatedTaskThread(threadInput.threadId)
                       ? "subagent"
@@ -10245,6 +10285,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                           mcpServerNames,
                           backgroundCompaction,
                           mcpSession !== undefined,
+                          reasoning.subagentLimit,
                         );
                       }),
                     ),
@@ -10284,6 +10325,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               if (appThreadId != null) appThreadByNativeThread.set(nativeThreadId, appThreadId);
               const mcpServerNames = yield* readMcpServerNames(threadInput.runtimePolicy?.cwd);
               const asyncCompaction = yield* backgroundCompactionEnabled;
+              const reasoning = yield* loadReasoning(threadInput.modelSelection);
               const resume = resumeNativeThread(nativeThreadId, mcpServerNames, {
                 excludeTurns: true,
                 ...codexThreadRuntimeParams({
@@ -10299,14 +10341,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   mcpServerNames,
                   ...(threadInput.modelSelection === undefined
                     ? {}
-                    : {
-                        modelSelection: threadInput.modelSelection,
-                        // A loaded thread runs at its load effort; a higher turn/start effort is ignored.
-                        reasoningEffort: codexReasoningEffort(
-                          adapterOptions.models === undefined ? [] : yield* adapterOptions.models,
-                          threadInput.modelSelection,
-                        ),
-                      }),
+                    : { modelSelection: threadInput.modelSelection }),
+                  ...reasoning,
                   ...(threadInput.runtimePolicy === undefined
                     ? {}
                     : { runtimePolicy: threadInput.runtimePolicy }),
@@ -11746,6 +11782,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 threadInput.runtimePolicy?.cwd,
                 mcpServerNames,
               );
+              const reasoning = yield* loadReasoning(threadInput.modelSelection);
               const fork = client.request("thread/fork", {
                 threadId,
                 excludeTurns: true,
@@ -11759,13 +11796,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   mcpServerNames,
                   ...(threadInput.modelSelection === undefined
                     ? {}
-                    : {
-                        modelSelection: threadInput.modelSelection,
-                        reasoningEffort: codexReasoningEffort(
-                          adapterOptions.models === undefined ? [] : yield* adapterOptions.models,
-                          threadInput.modelSelection,
-                        ),
-                      }),
+                    : { modelSelection: threadInput.modelSelection }),
+                  ...reasoning,
                   ...(threadInput.runtimePolicy === undefined
                     ? {}
                     : { runtimePolicy: threadInput.runtimePolicy }),
@@ -11799,6 +11831,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 mcpServerNames,
                 forkBackgroundCompaction,
                 mcpSession !== undefined,
+                reasoning.subagentLimit,
               );
               let forkedThread = response.thread;
               if (boundary.rollbackTurnCount > 0) {
