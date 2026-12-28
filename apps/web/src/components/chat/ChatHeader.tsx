@@ -324,18 +324,18 @@ export const ChatHeader = memo(function ChatHeader({
     <div
       ref={breadcrumbContainerRef}
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-        rightPanelOpen ? "pr-10" : "pr-24",
+        "flex min-w-0 flex-1 items-center gap-1 sm:gap-3",
+        rightPanelOpen ? "pr-10" : "pr-28 sm:pr-24",
       )}
       onContextMenu={handleHeaderContextMenu}
     >
       <WorkspaceBreadcrumb
         ariaLabel={gt`Thread breadcrumb`}
-        className="flex-1 overflow-clip [overflow-clip-margin:2px]"
+        className="@container/breadcrumb flex-1 overflow-clip [overflow-clip-margin:2px]"
       >
         {activeProject ? (
           <>
-            <WorkspaceBreadcrumbItem className="shrink">
+            <WorkspaceBreadcrumbItem className="shrink @max-[7rem]/breadcrumb:hidden">
               {onNewThreadInProject === undefined ? (
                 <SharedTooltipTrigger
                   render={
@@ -368,14 +368,14 @@ export const ChatHeader = memo(function ChatHeader({
                 </SharedTooltipTrigger>
               )}
             </WorkspaceBreadcrumbItem>
-            <WorkspaceBreadcrumbSeparator>
+            <WorkspaceBreadcrumbSeparator className="@max-[7rem]/breadcrumb:hidden">
               <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
             </WorkspaceBreadcrumbSeparator>
           </>
         ) : null}
         {originTitle !== null ? (
           <>
-            <WorkspaceBreadcrumbItem>
+            <WorkspaceBreadcrumbItem className="@max-[7rem]/breadcrumb:hidden">
               <SharedTooltipTrigger
                 render={
                   <button
@@ -403,7 +403,7 @@ export const ChatHeader = memo(function ChatHeader({
                 ) : null}
               </SharedTooltipTrigger>
             </WorkspaceBreadcrumbItem>
-            <WorkspaceBreadcrumbSeparator>
+            <WorkspaceBreadcrumbSeparator className="@max-[7rem]/breadcrumb:hidden">
               <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
             </WorkspaceBreadcrumbSeparator>
           </>

@@ -176,6 +176,9 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
         statePath: "/work/state.sqlite",
         freshAfterTurns: 12,
       },
+      waitingReviews: [
+        { url: "https://github.com/acme/app/pull/42", head: "a".repeat(40), title: "Review" },
+      ],
       pullRequests: [
         {
           host: "github.com",
@@ -216,6 +219,7 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
     assert.isUndefined(result.targetThread.launchedFrom);
     assert.isUndefined(result.targetThread.handoff);
     assert.isNull(result.targetThread.bot);
+    assert.isUndefined(result.targetThread.waitingReviews);
     assert.equal(result.targetThread.historyOrigin, "v1_import");
     assert.deepEqual(result.targetThread.linkOrigin, linkOrigin);
     assert.deepEqual(result.targetThread.tags, ["private"]);

@@ -10,6 +10,7 @@ import {
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,
+  botAction: "create",
   branch: null,
   isPinned: false,
   isSettled: false,
@@ -32,6 +33,22 @@ const baseState: ThreadActionMenuState = {
 };
 
 describe("buildThreadActionMenuItems", () => {
+  it("offers manual settlement and pinning without grouping or auto-settle on bots", () => {
+    const bot = { ...baseState, botAction: "settings" as const, grouped: true };
+    for (const menu of [
+      buildThreadActionMenuItems(bot),
+      buildSidebarThreadMenuItems({ ...bot, confirmsDelete: true }),
+    ]) {
+      const actions = menu.map((item) => item.id);
+      expect(actions).toContain("pin");
+      expect(actions).toContain("settle");
+      expect(actions).not.toContain("auto-settle");
+      expect(actions).not.toContain("group");
+      expect(actions).not.toContain("groups");
+      expect(actions).not.toContain("ungroup");
+    }
+  });
+
   it.each([false, true])(
     "disables both lifecycle directions without permission (reversed: %s)",
     (reversed) => {

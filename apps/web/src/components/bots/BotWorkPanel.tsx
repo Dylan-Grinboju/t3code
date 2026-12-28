@@ -1,5 +1,6 @@
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, MessagesSquareIcon, WorkflowIcon } from "lucide-react";
+import { use } from "react";
 import { cn } from "../../lib/utils";
 import { Link } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -12,22 +13,27 @@ import {
   useQuietThreadShell,
   useThreadRefs,
 } from "../../state/entities";
+import { useThreadTitle } from "../../state/threadTitles";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { ThreadRelationshipsPanel } from "../chat/ThreadRelationshipsControl";
-import { BOT_RELATIONSHIP_LABELS, botCreatedConversations, botStatus } from "./botPresentation";
+import { PopupActionsProvider } from "../ui/open-popups";
+import { BOT_RELATIONSHIP_LABELS, botCreatedConversationIds, botStatus } from "./botPresentation";
 
 function WorkConversation({
   threadRef,
-  fallbackTitle,
+  onNavigate,
 }: {
   threadRef: ScopedThreadRef;
-  fallbackTitle: string;
+  onNavigate: () => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const shell = useQuietThreadShell(threadRef);
+  // Creation events outlive deleted threads. The batched title lookup also finds older settled chats.
+  const unloadedTitle = useThreadTitle(shell === null ? threadRef : null, threadRef.environmentId);
   if (
+    (shell === null && unloadedTitle === null) ||
     shell?.deletedAt != null ||
     shell?.archivedAt != null ||
     (shell && (shell.delegatedFrom != null || !isListedThreadLineage(shell.lineage)))
@@ -36,11 +42,12 @@ function WorkConversation({
   return (
     <Link
       to="/$environmentId/$threadId"
+      onClick={onNavigate}
       params={buildThreadRouteParams(threadRef)}
       className="group flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-sm hover:border-border hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-safe:transition-colors"
     >
       <MessagesSquareIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">{shell?.title ?? fallbackTitle}</span>
+      <span className="min-w-0 flex-1 truncate">{shell?.title ?? unloadedTitle}</span>
       <span
         className={cn(
           "shrink-0 text-xs",
@@ -64,6 +71,8 @@ function WorkConversation({
 export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
   const messages = useMessages();
+  const popup = use(PopupActionsProvider);
+  const closeWork = () => popup?.current?.close();
   const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
   const hidden = useHiddenThreadKeys();
   const refs = useThreadRefs();
@@ -78,7 +87,7 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
     ),
   );
   for (const ref of refs) archivedThreadKeys.delete(threadKey(ref));
-  const conversations = botCreatedConversations(projection).filter(({ threadId }) => {
+  const conversations = botCreatedConversationIds(projection).filter((threadId) => {
     const key = threadKey(scopeThreadRef(threadRef.environmentId, threadId));
     return !hidden.has(key) && !archivedThreadKeys.has(key);
   });
@@ -88,7 +97,7 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
       className="max-h-[60dvh] overflow-y-auto overscroll-contain p-4"
     >
       {conversations.length > 0 && (
-        <div className="mb-4 border-b pb-4">
+        <div className="mb-4 border-b pb-4 not-has-[>a]:hidden">
           <div className="flex items-center gap-2">
             <MessagesSquareIcon aria-hidden className="size-4 text-primary" />
             <h3 className="text-sm font-medium">
@@ -98,11 +107,11 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
           <p className="mb-2 mt-1 text-xs leading-relaxed text-muted-foreground">
             <T>Separate threads opened by this bot for work that needs your involvement.</T>
           </p>
-          {conversations.map(({ threadId, title }) => (
+          {conversations.map((threadId) => (
             <WorkConversation
               key={threadId}
               threadRef={scopeThreadRef(threadRef.environmentId, threadId)}
-              fallbackTitle={title}
+              onNavigate={closeWork}
             />
           ))}
         </div>
@@ -122,9 +131,15 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
       <ThreadRelationshipsPanel
         environmentId={threadRef.environmentId}
         threadId={threadRef.threadId}
+        onNavigate={closeWork}
         omittedThreadKeys={archivedThreadKeys}
         showLineage
         showSideChats
+        emptyState={
+          <p className="rounded-lg bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+            <T>No delegated workers in loaded history.</T>
+          </p>
+        }
         labels={{
           ...BOT_RELATIONSHIP_LABELS,
           related: messages(BOT_RELATIONSHIP_LABELS.related),
@@ -133,11 +148,6 @@ export function BotWorkPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
           lineageTitle: messages(BOT_RELATIONSHIP_LABELS.lineageTitle),
         }}
       />
-      {(projection?.subagents.length ?? 0) === 0 && (
-        <p className="rounded-lg bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-          <T>No delegated workers in loaded history.</T>
-        </p>
-      )}
     </section>
   );
 }

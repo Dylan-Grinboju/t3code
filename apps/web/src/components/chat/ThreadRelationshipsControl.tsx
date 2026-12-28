@@ -35,7 +35,7 @@ import {
 import { NodeId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  isListedThreadLineage,
+  threadBotOf,
   canStopNativeSubagent,
   isProviderNativeSubagentThread,
   type OrchestrationV2DelegatedFrom,
@@ -339,6 +339,7 @@ const selectShellTitle = (shell: { readonly title: string } | null) =>
  */
 function RemoteSubagentRow(props: {
   readonly agent: RemoteSubagent;
+  readonly onNavigate: (() => void) | undefined;
   /** The thread that delegated the task; its environment holds the link and its panel shows the read. */
   readonly parentRef: ScopedThreadRef;
   readonly provider: ServerProvider | undefined;
@@ -382,7 +383,15 @@ function RemoteSubagentRow(props: {
               size="sm"
               variant="ghost"
               part="row"
-              {...(opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : {})}
+              {...(opener
+                ? trigger(
+                    (intent) => {
+                      props.onNavigate?.();
+                      opener.open(intent);
+                    },
+                    { panel: opener.mode === "linked" },
+                  )
+                : {})}
             />
           }
         >
@@ -552,11 +561,13 @@ function DelegatedFromRow(props: {
 export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly onNavigate?: () => void;
   readonly omitBotWorkers?: boolean;
   readonly omittedThreadKeys?: ReadonlySet<string>;
   readonly showLineage: boolean;
   readonly showSideChats: boolean;
   readonly labels?: ThreadRelationshipLabels;
+  readonly emptyState?: ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -598,6 +609,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     return panel.isOpen && panel.activeSurfaceId === "subagents";
   });
   const toggleSubagents = () => {
+    props.onNavigate?.();
     const panels = useRightPanelStore.getState();
     if (subagentsOpen) {
       panels.setMaximized(rightPanelHostRef(ref), false);
@@ -644,7 +656,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const parentNativeStatus = parentProjection
     ? deriveProviderSubagentStatus(parentProjection)?.status
     : undefined;
-  const projected = projection?.subagents ?? [];
+  const projected = partitionProjectionSubagents(projection).eligible;
   const runtimeSubagents = projectedSubagentsToRuntime(projected);
   const byId = new Map(runtimeSubagents.map((agent) => [agent.id, agent]));
   const subagentsByThreadId = new Map(
@@ -689,10 +701,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const latestMergeBackRun = projection === null ? null : resolveLatestMergeBackRun(projection);
   const mergeTargetThreadId = resolveMergeBackTargetThreadId(projection);
   const omitWorkers =
-    props.omitBotWorkers &&
-    currentThread?.bot != null &&
-    !currentThread.delegatedFrom &&
-    isListedThreadLineage(currentThread.lineage);
+    props.omitBotWorkers && currentThread != null && threadBotOf(currentThread) !== null;
   const relationshipRows = orderWebThreadLineageRows({
     graph,
     rows: immediateThreadRelationships(graph, props.threadId),
@@ -785,7 +794,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const reopened = useReopenedRemoteTasks(ref);
   // Each follow-up sent to a linked thread is its own task; the thread gets one row, like local ones.
   const remoteByChild = new Map<string, RemoteSubagent>();
-  for (const agent of (projection?.subagents ?? []).filter(
+  for (const agent of projected.filter(
     (agent): agent is RemoteSubagent => agent.remoteChild !== undefined,
   )) {
     // A reopened task runs again; its recorded times belong to the earlier run.
@@ -826,20 +835,17 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       expanded: previousExpanded,
     },
   ];
-  const runningCount = omitWorkers
-    ? 0
-    : (projection?.subagents.filter(
-        (agent) =>
-          agent.childThreadId === null &&
-          agent.remoteChild === undefined &&
-          agent.status === "running",
-      ).length ?? 0) +
-      active.filter(({ edge }) => edge.status === "running").length +
-      remoteActive.filter(({ remote }) => remote.status === "running").length;
+  // Threadless agents are reachable only through the panel action, even without a visible row.
+  const threadlessAgents = omitWorkers
+    ? []
+    : projected.filter((agent) => agent.childThreadId === null && agent.remoteChild === undefined);
+  const runningCount =
+    threadlessAgents.filter((agent) => agent.status === "running").length +
+    active.filter(({ edge }) => edge.status === "running").length +
+    remoteActive.filter(({ remote }) => remote.status === "running").length;
 
   // A linked environment's agent may have delegated this thread from there.
   const delegatedFrom = currentThread?.delegatedFrom;
-  const hasProjectionSubagents = partitionProjectionSubagents(projection).eligible.length > 0;
 
   const lineageVisible =
     props.showLineage &&
@@ -849,7 +855,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       runningCount > 0 ||
       remoteActive.length > 0 ||
       remotePrevious.length > 0 ||
-      hasProjectionSubagents ||
+      threadlessAgents.length > 0 ||
       delegatedFrom !== undefined ||
       // Disconnect lives in this heading, so a thread with only side chats still shows it.
       (canDetach && sideChats.length > 0));
@@ -857,7 +863,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const runningSideChats = sideChats.filter(({ edge }) => edge.status === "running").length;
 
   if (!lineageVisible && !sideChatsVisible) {
-    return null;
+    return props.emptyState ?? null;
   }
 
   // Idle children can be omitted from the shell; opening one loads its own detail.
@@ -868,6 +874,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       view !== window,
     );
     if (routeRef.threadId === ref.threadId) return;
+    props.onNavigate?.();
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(routeRef),
@@ -876,6 +883,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
 
   // A subagent or side chat of this thread opens beside it or in its place, as the click asks.
   const openSideThreadRow = (threadId: ThreadId, intent: SideThreadOpenIntent) => {
+    props.onNavigate?.();
     openSideThread({
       threadRef: scopeThreadRef(props.environmentId, threadId),
       panelRef: ref,
@@ -1237,7 +1245,8 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
 
   // Previous rows include archived children, which the Subagents panel leaves out.
   const hasSubagents =
-    subagentsOpen || active.length > 0 || remoteActive.length > 0 || threadHasSubagents;
+    !omitWorkers &&
+    (subagentsOpen || active.length > 0 || remoteActive.length > 0 || threadHasSubagents);
   const panelLabel = subagentsOpen ? gt`Close right panel` : gt`Open subagents in panel`;
 
   return (
@@ -1337,6 +1346,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                     <RemoteSubagentRow
                       key={row.remote.id}
                       agent={row.remote}
+                      onNavigate={props.onNavigate}
                       parentRef={ref}
                       // Its provider instance belongs to the environment it runs in.
                       provider={providersByEnvironment

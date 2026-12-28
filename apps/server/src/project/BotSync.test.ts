@@ -1,5 +1,4 @@
 import { assert, it } from "@effect/vitest";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as Deferred from "effect/Deferred";
@@ -29,7 +28,7 @@ const runner = (
   patch: Partial<OrchestrationV2ThreadShell> = {},
 ) =>
   BotSync.layer.pipe(
-    Layer.provide(
+    Layer.provideMerge(
       Layer.mergeAll(
         Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, ChildProcessSpawner.make(spawn)),
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
@@ -47,9 +46,7 @@ const runner = (
               updatedAt: "2026-01-01T00:00:00.000Z",
             }),
         }),
-        Layer.mock(ServerSettings.ServerSettingsService)({
-          getSettings: Effect.succeed({ ...DEFAULT_SERVER_SETTINGS, botSyncCommands: commands }),
-        }),
+        ServerSettings.layerTest({ botSyncCommands: commands }),
       ),
     ),
   );
@@ -61,6 +58,8 @@ it.effect(
       const started: string[] = [];
       const stopped: string[] = [];
       const finish = yield* Deferred.make<void>();
+      const finishReplacement = yield* Deferred.make<void>();
+      const replacement = "echo replacement";
       const layer = runner((command) =>
         Effect.gen(function* () {
           if (command._tag !== "StandardCommand")
@@ -69,7 +68,9 @@ it.effect(
           assert.equal(command.options.cwd, cwd);
           started.push(command.command);
           yield* Effect.addFinalizer(() => Effect.sync(() => stopped.push(command.command)));
-          const exitCode = Deferred.await(finish).pipe(
+          const exitCode = Deferred.await(
+            command.command === replacement ? finishReplacement : finish,
+          ).pipe(
             Effect.as(
               ChildProcessSpawner.ExitCode(command.command === configured[threadId] ? 0 : 7),
             ),
@@ -106,20 +107,31 @@ it.effect(
         );
         assert.sameMembers(started, Object.values(configured));
         assert.deepEqual(stopped, []);
-        const state = (id: ThreadId, status: string) =>
+        const snapshot = (id: ThreadId) =>
           service.subscribe(id).pipe(
-            Stream.filter((value) => value.status === status),
             Stream.runHead,
-            Effect.map(Option.getOrThrow),
+            Effect.map((value) => Option.getOrThrow(value).status),
           );
-        assert.equal((yield* state(threadId, "running")).status, "running");
+        const status = yield* Stream.toPull(service.subscribe(threadId));
+        const otherStatus = yield* Stream.toPull(service.subscribe(otherBot));
+        assert.equal((yield* status)[0].status, "running");
+        assert.equal((yield* otherStatus)[0].status, "running");
         yield* Deferred.succeed(finish, undefined);
-        assert.equal((yield* state(threadId, "succeeded")).status, "succeeded");
-        assert.equal((yield* state(otherBot, "failed")).status, "failed");
-        assert.equal(
-          (yield* Stream.runHead(service.subscribe(otherBot))).pipe(Option.getOrThrow).status,
-          "failed",
-        );
+        assert.equal((yield* status)[0].status, "succeeded");
+        assert.equal((yield* otherStatus)[0].status, "failed");
+
+        const settings = yield* ServerSettings.ServerSettingsService;
+        yield* settings.updateSettings({ botSyncCommands: { [threadId]: replacement } });
+        assert.equal((yield* status)[0].status, "idle");
+        assert.equal(yield* snapshot(threadId), "idle");
+        assert.equal(yield* snapshot(otherBot), "failed");
+
+        yield* service.run({ threadId });
+        assert.equal((yield* status)[0].status, "running");
+        yield* settings.updateSettings({ botSyncCommands: { [threadId]: "echo third" } });
+        assert.equal(yield* snapshot(threadId), "running");
+        yield* Deferred.succeed(finishReplacement, undefined);
+        assert.equal((yield* status)[0].status, "idle");
       }).pipe(Effect.provide(layer));
       assert.sameMembers(stopped, started);
     }),

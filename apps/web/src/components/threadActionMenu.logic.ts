@@ -1,6 +1,7 @@
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { canBeThreadBot, type ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
@@ -107,7 +108,7 @@ export function buildDraftActionMenuItems(
 
 export interface ThreadActionMenuState {
   readonly canOperate: boolean;
-  readonly isBot?: boolean;
+  readonly botAction: "settings" | "create" | null;
   /** Settle, snooze and their undo stay available until the host denies the operate scope. */
   readonly canTriage?: boolean;
   readonly canFind?: boolean;
@@ -149,6 +150,28 @@ export interface ThreadActionMenuState {
   readonly canOpenInTab?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
+}
+
+export function threadBotAction(
+  thread: EnvironmentThreadShell,
+): ThreadActionMenuState["botAction"] {
+  if (!canBeThreadBot(thread)) return null;
+  return thread.bot ? "settings" : "create";
+}
+
+function botMenuItems(
+  action: ThreadActionMenuState["botAction"],
+  resolve: MessageResolver,
+  withIcon: boolean,
+): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
+  if (action === null) return [];
+  return [
+    {
+      id: "bot-settings",
+      label: action === "settings" ? resolve(msg("Bot settings")) : resolve(msg("Make this a bot")),
+      ...(withIcon ? { icon: "bot" } : {}),
+    },
+  ];
 }
 
 /**
@@ -425,7 +448,7 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
-    ...(state.grouped !== undefined
+    ...(state.botAction !== "settings" && state.grouped !== undefined
       ? [
           {
             id: "group" as const,
@@ -497,10 +520,7 @@ export function buildSidebarThreadMenuItems(
         },
         organize,
       ),
-      {
-        id: "bot-settings",
-        label: state.isBot ? resolve(msg("Bot settings")) : resolve(msg("Make this a bot")),
-      },
+      ...botMenuItems(state.botAction, resolve, false),
     ],
     [
       ...(state.canPopout
@@ -613,7 +633,7 @@ export function buildThreadActionMenuItems(
               },
         ]
       : []),
-    ...(state.grouped !== undefined
+    ...(state.botAction !== "settings" && state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
     {
@@ -635,11 +655,7 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
-    {
-      id: "bot-settings",
-      label: state.isBot ? resolve(msg("Bot settings")) : resolve(msg("Make this a bot")),
-      icon: "bot",
-    },
+    ...botMenuItems(state.botAction, resolve, true),
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
       : []),
@@ -677,7 +693,7 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
-    ...(state.supports.autoSettleOptOut
+    ...(state.botAction !== "settings" && state.supports.autoSettleOptOut
       ? [
           {
             id: "auto-settle" as const,

@@ -1,7 +1,7 @@
 import { msg } from "gt-react";
 import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
-  isListedThreadLineage,
+  canBeThreadBot,
   type OrchestrationV2PendingBackgroundTask,
 } from "@t3tools/contracts/orchestrationV2";
 import { type ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -10,8 +10,7 @@ import { resolveThreadStatusPill } from "../Sidebar.logic";
 export function isVisibleBot(thread: EnvironmentThreadShell) {
   return (
     thread.bot != null &&
-    thread.delegatedFrom == null &&
-    isListedThreadLineage(thread.lineage) &&
+    canBeThreadBot(thread) &&
     thread.archivedAt === null &&
     thread.deletedAt === null
   );
@@ -21,7 +20,10 @@ export function visibleBots(threads: ReadonlyArray<EnvironmentThreadShell>) {
   return threads
     .filter(isVisibleBot)
     .toSorted(
-      (left, right) => left.title.localeCompare(right.title) || left.id.localeCompare(right.id),
+      (left, right) =>
+        Number(right.pinnedAt != null) - Number(left.pinnedAt != null) ||
+        left.title.localeCompare(right.title) ||
+        left.id.localeCompare(right.id),
     );
 }
 
@@ -45,6 +47,7 @@ export function botStatus(thread: EnvironmentThreadShell) {
     label: status?.label === "Completed" ? msg("New update") : (status?.label ?? msg("Ready")),
     colorClass: status?.colorClass ?? "text-muted-foreground",
     needsYou:
+      status?.label === "Needs you" ||
       status?.label === "Pending Approval" ||
       status?.label === "Awaiting Input" ||
       status?.label === "Guest Request" ||
@@ -52,13 +55,12 @@ export function botStatus(thread: EnvironmentThreadShell) {
   };
 }
 
-export function botCreatedConversations(projection: Pick<ThreadStructure, "turnItems"> | null) {
-  const conversations = new Map<ThreadId, string>();
+export function botCreatedConversationIds(projection: Pick<ThreadStructure, "turnItems"> | null) {
+  const conversations = new Set<ThreadId>();
   for (const item of projection?.turnItems ?? []) {
-    if (item.type === "thread_created")
-      conversations.set(item.targetThreadId, item.title ?? "Work conversation");
+    if (item.type === "thread_created") conversations.add(item.targetThreadId);
   }
-  return [...conversations].map(([threadId, title]) => ({ threadId, title }));
+  return [...conversations];
 }
 
 export const BOT_RELATIONSHIP_LABELS = {

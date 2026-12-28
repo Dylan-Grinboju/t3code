@@ -10,6 +10,7 @@ import {
 import type { ThreadBot } from "@t3tools/contracts/threadBot";
 import { cn } from "../../lib/utils";
 import { projectIconColorClassName } from "../../projectIconColors";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { botStatus } from "./botPresentation";
 
 export const botGlyphs = {
@@ -64,24 +65,38 @@ export function BotAvatar({
   );
 }
 
-export function BotStatus({ status }: { status: ReturnType<typeof botStatus> | null }) {
+export function BotStatusLabel({ status }: { status: ReturnType<typeof botStatus> | null }) {
   const gt = useGT();
   const messages = useMessages();
+  if (status === null) return gt`Loading`;
+  return status.needsYou && status.label !== "Needs you"
+    ? gt`Needs you · ${{ status: messages(status.label) }}`
+    : messages(status.label);
+}
+
+export function BotStatus({
+  status,
+  compact,
+}: {
+  status: ReturnType<typeof botStatus> | null;
+  compact: boolean;
+}) {
+  const label = <BotStatusLabel status={status} />;
   return (
-    <span
-      className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full border border-current/15 bg-current/5 px-2 py-0.5 text-xs font-medium",
-        status?.colorClass ?? "text-muted-foreground",
-      )}
+    <SharedTooltipTrigger
+      label={label}
+      render={
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full text-xs font-medium",
+            compact ? "mr-1" : "max-w-32 border border-current/15 bg-current/5 px-2 py-0.5",
+            status?.colorClass ?? "text-muted-foreground",
+          )}
+        />
+      }
     >
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
-      <span className="truncate">
-        {status === null
-          ? gt`Loading`
-          : status.needsYou
-            ? gt`Needs you · ${{ status: messages(status.label) }}`
-            : messages(status.label)}
-      </span>
-    </span>
+      <span className={compact ? "sr-only" : "truncate"}>{label}</span>
+    </SharedTooltipTrigger>
   );
 }

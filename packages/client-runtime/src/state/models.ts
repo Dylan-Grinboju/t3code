@@ -12,6 +12,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import { threadBotOf } from "@t3tools/contracts/orchestrationV2";
 import type {
   OrchestrationV2ProviderGoal,
   OrchestrationV2RunStatus,
@@ -388,6 +389,7 @@ export function presentThreadShell(
   );
   const pullRequests = threadPullRequestsOf(thread);
   const branchPullRequest = thread.branchPullRequest ?? null;
+  const bot = threadBotOf(thread);
   return {
     environmentId,
     id: thread.id,
@@ -450,8 +452,8 @@ export function presentThreadShell(
     unsettledAt: nullableIso(thread.unsettledAt ?? null),
     snoozedUntil: nullableIso(thread.snoozedUntil ?? null),
     snoozedAt: nullableIso(thread.snoozedAt ?? null),
-    bot: thread.bot ?? null,
-    ...(thread.waitingReviews?.length ? { waitingReviews: thread.waitingReviews } : {}),
+    bot,
+    ...(bot && thread.waitingReviews?.length ? { waitingReviews: thread.waitingReviews } : {}),
     limitRecovery: thread.limitRecovery ?? null,
     pinnedAt: nullableIso(thread.pinnedAt ?? null),
     autoSettleDisabledAt: nullableIso(thread.autoSettleDisabledAt ?? null),

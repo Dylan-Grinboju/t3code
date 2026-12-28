@@ -1,7 +1,8 @@
 import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_BOT_FRESH_AFTER_TURNS, type ThreadBot } from "@t3tools/contracts/threadBot";
 import {
-  isListedThreadLineage,
+  canBeThreadBot,
+  threadBotOf,
   type OrchestrationV2AppThread,
   type OrchestrationV2Command,
 } from "@t3tools/contracts/orchestrationV2";
@@ -114,7 +115,14 @@ function resultFromThread(input: {
   readonly sequence: number;
   readonly thread: Pick<
     OrchestrationV2AppThread,
-    "id" | "title" | "titleRegeneration" | "linkedPullRequest" | "bot" | "updatedAt"
+    | "id"
+    | "title"
+    | "titleRegeneration"
+    | "linkedPullRequest"
+    | "bot"
+    | "lineage"
+    | "delegatedFrom"
+    | "updatedAt"
   >;
 }): ThreadMetadataMcpUpdateResult {
   return {
@@ -131,7 +139,7 @@ function resultFromThread(input: {
             startedAt: DateTime.formatIso(input.thread.titleRegeneration.startedAt),
           },
     linkedPullRequest: input.thread.linkedPullRequest ?? null,
-    bot: input.thread.bot ?? null,
+    bot: threadBotOf(input.thread),
     updatedAt: DateTime.formatIso(input.thread.updatedAt),
   };
 }
@@ -173,7 +181,7 @@ const make = Effect.gen(function* () {
         `Thread ${threadId} was not found.`,
       );
     }
-    if (input.action === "set_bot" && !isListedThreadLineage(shell.lineage)) {
+    if (input.action === "set_bot" && !canBeThreadBot(shell)) {
       return yield* failure(
         "invalid_request",
         "Only a top-level thread can be a bot. Fork this worker into a normal thread with t3_thread_transfer first.",

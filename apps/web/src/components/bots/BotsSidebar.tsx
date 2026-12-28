@@ -1,10 +1,11 @@
-import { useGT, useMessages } from "gt-react";
+import { useGT } from "gt-react";
+import { PinIcon } from "lucide-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { type ContextMenuSource } from "@t3tools/contracts/ipc";
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
-import { BotAvatar } from "./BotIdentity";
+import { BotAvatar, BotStatusLabel } from "./BotIdentity";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { readEnvironmentScope } from "../../state/session";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -60,7 +61,6 @@ function BotRow({ bot, ...props }: BotRowProps & { bot: EnvironmentThreadShell }
   const ref = scopeThreadRef(bot.environmentId, bot.id);
   const key = scopedThreadKey(ref);
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[key]);
-  const messages = useMessages();
   const status = botStatus({
     ...bot,
     lastVisitedAt: resolveThreadLastVisitedAt(bot.lastVisitedAt, localLastVisitedAt) ?? null,
@@ -84,9 +84,7 @@ function BotRow({ bot, ...props }: BotRowProps & { bot: EnvironmentThreadShell }
     >
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
       <span className="truncate">
-        {status.needsYou
-          ? gt`Needs you · ${{ status: messages(status.label) }}`
-          : messages(status.label)}
+        <BotStatusLabel status={status} />
       </span>
     </span>
   );
@@ -138,6 +136,13 @@ function BotRow({ bot, ...props }: BotRowProps & { bot: EnvironmentThreadShell }
       <span className={cn("min-w-0 flex-1", !status.needsYou && "flex items-center gap-2")}>
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium">
           <span className="truncate">{bot.title}</span>
+          {bot.pinnedAt != null && (
+            <PinIcon
+              role="img"
+              aria-label={gt`Pinned`}
+              className="size-3 shrink-0 text-muted-foreground"
+            />
+          )}
           {!!bot.waitingReviews?.length && (
             <span
               className="shrink-0 rounded-full bg-warning-surface px-1.5 text-2xs text-warning-foreground tabular-nums"

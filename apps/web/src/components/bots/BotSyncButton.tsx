@@ -5,7 +5,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { RefreshCwIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { useEnvironmentQuery } from "../../state/query";
 import { botSyncStatus, runBotSync } from "../../state/orchestration";
@@ -16,8 +16,10 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 
 export function BotSyncButton({
   threadRef: { environmentId, threadId },
+  compact,
 }: {
   threadRef: ScopedThreadRef;
+  compact: boolean;
 }) {
   const gt = useGT();
   const configured = useAtomValue(
@@ -83,12 +85,21 @@ export function BotSyncButton({
           : undefined
       }
       variant="ghost-muted"
-      size="micro"
+      aria-label={label}
+      size={compact ? "icon-xs" : "micro"}
       disabled={starting || running}
       onClick={() => void sync()}
     >
-      <RefreshCwIcon aria-hidden />
-      {label}
+      {compact && (starting || running) ? (
+        <LoaderCircleIcon aria-hidden />
+      ) : compact && state?.status === "failed" ? (
+        <CircleAlertIcon aria-hidden className="text-destructive-foreground" />
+      ) : compact && state?.status === "succeeded" ? (
+        <CheckIcon aria-hidden className="text-success-foreground" />
+      ) : (
+        <RefreshCwIcon aria-hidden />
+      )}
+      {!compact && <span className="max-w-44 truncate">{label}</span>}
     </Button>
   );
 }

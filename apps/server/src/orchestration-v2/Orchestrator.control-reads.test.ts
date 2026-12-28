@@ -1471,6 +1471,20 @@ it.effect("starts a delegated child in another project from that project's check
     assert.isNull(child.thread.branch);
     assert.equal(child.thread.lineage.relationshipToParent, "subagent");
     assert.equal(child.thread.lineage.parentThreadId, parentThreadId);
+    const promote = yield* orchestrator
+      .dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("promote-cross-project-worker"),
+        threadId: child.thread.id,
+        bot: {
+          objective: "Manage reviews",
+          skillPath: "/skills/reviews/SKILL.md",
+          statePath: "/work/reviews",
+          freshAfterTurns: 0,
+        },
+      })
+      .pipe(Effect.result);
+    assert.isTrue(Result.isFailure(promote));
   }).pipe(Effect.provide(layerTest)),
 );
 
@@ -3894,6 +3908,16 @@ it.effect(
       });
       assert.deepEqual((yield* projections.getThreadProjection(threadId)).thread.bot, bot);
       assert.deepEqual((yield* projections.getThreadShell(threadId))?.bot, bot);
+      const staleSweep = yield* orchestrator
+        .dispatch({
+          type: "thread.auto-settle",
+          commandId: CommandId.make("auto-settle-bot"),
+          threadId,
+          snapshotAt: (yield* projections.getThread(threadId)).updatedAt,
+        })
+        .pipe(Effect.result);
+      assert.isTrue(Result.isFailure(staleSweep));
+      assert.isNull((yield* projections.getThread(threadId)).settledAt);
       const review = {
         url: "https://github.com/acme/app/pull/1",
         head: "a".repeat(40),
@@ -3939,12 +3963,19 @@ it.effect(
       });
       assert.deepEqual((yield* projections.getThreadShell(threadId))?.bot, bot);
       yield* orchestrator.dispatch({
+        type: "thread.settle",
+        commandId: CommandId.make("manually-settle-bot"),
+        threadId,
+      });
+      assert.equal((yield* projections.getThread(threadId)).settledOverride, "settled");
+      yield* orchestrator.dispatch({
         type: "thread.metadata.update",
         commandId: CommandId.make("disable-bot"),
         threadId,
         bot: null,
       });
       assert.equal((yield* projections.getThreadShell(threadId))?.bot, null);
+      assert.isEmpty((yield* projections.getThread(threadId)).waitingReviews ?? []);
       assert.equal((yield* projections.getThreadProjection(threadId)).thread.title, "CoS");
     }).pipe(Effect.provide(layerTest)),
 );
