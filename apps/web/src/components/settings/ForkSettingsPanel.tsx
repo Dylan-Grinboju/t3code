@@ -14,6 +14,7 @@ import { ForkCodexLimitSettings } from "./ForkCodexLimitSettings";
 import { ThreadMotionSettings } from "./ThreadMotionSettings";
 import { useTypeToCite } from "../../lib/forkTypeToCite";
 import { ensureLocalApi } from "../../localApi";
+import { usePanelTransitionDurationMs } from "../../panelAnimations";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import {
@@ -316,6 +317,7 @@ export function ForkSettingsPanel() {
   const gt = useGT();
   const setting = useSearchableSetting();
   const messages = useMessages();
+  const transitionDurationMs = usePanelTransitionDurationMs();
   const snapshot = useForkReleaseStatus();
   const action = resolveForkUpdateAction(snapshot);
 
@@ -395,7 +397,11 @@ export function ForkSettingsPanel() {
       </SettingsSection>
       <YosiGroupImportSetting />
       <SettingsSection id="fork-features" title={gt`About the fork`} hideTitle>
-        <AdvancedSettings label={gt`About the fork`} targetIds={[]}>
+        <AdvancedSettings
+          label={gt`About the fork`}
+          targetIds={[]}
+          transitionDurationMs={transitionDurationMs}
+        >
           {FORK_FEATURES.map((feature) => (
             <SettingsRow
               key={feature.title}
