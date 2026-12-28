@@ -113,14 +113,15 @@ describe("searchSettings", () => {
   });
 
   it("hides settings whose controls are unavailable", () => {
-    const available = filterAvailableSettingsSearchItems({
+    const availability = {
       hasCloudPublicConfig: false,
       hasEnvironment: false,
       hasProviderSettingsEnvironment: false,
       canManageLocalBackend: false,
       isWslSettingsRowVisible: false,
       hasThreadAutoSettlement: false,
-    });
+    };
+    const available = filterAvailableSettingsSearchItems(availability);
 
     const gatedIds = new Set<string>([
       "follow-change-request-templates",
@@ -141,8 +142,14 @@ describe("searchSettings", () => {
       "days-before-auto-settle",
       "linked-environments",
       "agent-feedback",
+      "yosi-group-import",
     ]);
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
+    const pendingImport = filterAvailableSettingsSearchItems({
+      ...availability,
+      hasPendingYosiGroupImport: true,
+    });
+    expect(searchSettings("yosi", pendingImport)[0]?.id).toBe("yosi-group-import");
   });
 
   it("finds keybinding commands by label, command id, and default key", () => {

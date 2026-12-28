@@ -7,7 +7,11 @@ const local = EnvironmentId.make("local");
 const remote = EnvironmentId.make("remote");
 const payment = { id: "legacy1", name: "Payments" };
 const native = { id: "native1", name: "Payments" };
-const alreadyImported = { ...payment, name: "Renamed after import" };
+const alreadyImported = {
+  ...payment,
+  name: "Renamed after import",
+  icon: { kind: "emoji", emoji: "💳" } as const,
+};
 
 const shell = (environmentId: EnvironmentId, id: string, group: typeof payment | null = null) => ({
   environmentId,
@@ -34,6 +38,7 @@ describe("Yosi group import", () => {
       shell(remote, "open"),
       shell(local, "conflict", native),
       shell(local, "existing", alreadyImported),
+      shell(remote, "older-copy", payment),
     ];
     const plan = planYosiGroupImport(
       pendingYosiMemberships(groups, []),
@@ -64,13 +69,13 @@ describe("Yosi group import", () => {
   });
 
   it("fits a legacy group name within the upstream contract", () => {
-    const name = "A".repeat(100);
-    const groups = [{ id: payment.id, name, threadKeys: ["local:open"] }];
+    const prefix = "A".repeat(79);
+    const groups = [{ id: payment.id, name: `${prefix}💳`, threadKeys: ["local:open"] }];
     const plan = planYosiGroupImport(
       pendingYosiMemberships(groups, []),
       [shell(local, "open")],
       new Set([local]),
     );
-    expect(plan.changes[0]?.group).toEqual({ id: payment.id, name: name.slice(0, 80) });
+    expect(plan.changes[0]?.group).toEqual({ id: payment.id, name: prefix });
   });
 });
