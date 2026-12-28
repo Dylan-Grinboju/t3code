@@ -34,16 +34,21 @@ import {
 import { botSettingsThreadAtom } from "./botSettingsState";
 import { BotSkillPicker } from "./BotSkillPicker";
 import { BotIconColorPicker } from "./BotIconColorPicker";
+import { DialogWindow } from "../DialogWindow";
+
+function workStatePathKey(path: string) {
+  return normalizeProjectPathForComparison(path.trim().replace(/^(?:\.[/\\])+/u, ""));
+}
 
 export function BotSettingsDialogHost() {
   const threadRef = useAtomValue(botSettingsThreadAtom);
-  return threadRef ? (
-    <BotSettingsDialog
-      key={`${threadRef.environmentId}:${threadRef.threadId}`}
-      threadRef={threadRef}
-      onClose={() => appAtomRegistry.set(botSettingsThreadAtom, null)}
-    />
-  ) : null;
+  if (!threadRef) return null;
+  const close = () => appAtomRegistry.set(botSettingsThreadAtom, null);
+  return (
+    <DialogWindow key={scopedThreadKey(threadRef)} onWindowClosed={close}>
+      <BotSettingsDialog threadRef={threadRef} onClose={close} />
+    </DialogWindow>
+  );
 }
 
 export function BotSettingsDialog({
@@ -60,11 +65,19 @@ export function BotSettingsDialog({
   const shell = useQuietThreadShell(threadRef);
   const bot = shell?.bot;
   const threads = useQuietThreadShells();
+  const [draftObjective, setObjective] = useState<string | null>(null);
+  const objective =
+    draftObjective ??
+    bot?.objective ??
+    "Organize my engineering work, reconcile changes, and recommend the next action.";
+  const [draftTurns, setTurns] = useState<string | null>(null);
+  const turns = draftTurns ?? String(bot?.freshAfterTurns ?? DEFAULT_BOT_FRESH_AFTER_TURNS);
   const [draftStatePath, setStatePath] = useState<string | null>(null);
   const statePath =
     draftStatePath ??
     bot?.statePath ??
     `~/.local/share/t3/bots/bot-${encodeURIComponent(threadRef.threadId)}/work.sqlite`;
+  const statePathKey = workStatePathKey(statePath);
   const sharedPath = threads.find(
     (thread) =>
       thread.environmentId === threadRef.environmentId &&
@@ -75,8 +88,7 @@ export function BotSettingsDialog({
       isListedThreadLineage(thread.lineage) &&
       (isHostPath(statePath.trim()) ||
         (thread.projectId === shell?.projectId && thread.worktreePath === shell.worktreePath)) &&
-      normalizeProjectPathForComparison(thread.bot.statePath) ===
-        normalizeProjectPathForComparison(statePath.trim()),
+      workStatePathKey(thread.bot.statePath) === statePathKey,
   );
   const [draftGlyph, setGlyph] = useState<ThreadBot["glyph"] | null>(null);
   const glyph = draftGlyph === null ? bot?.glyph : draftGlyph;
@@ -92,12 +104,23 @@ export function BotSettingsDialog({
   const configuredCommand = config?.settings.botSyncCommands[threadRef.threadId];
   const syncCommand = typeof configuredCommand === "string" ? configuredCommand : "";
   const [draftSyncCommand, setSyncCommand] = useState<string | null>(null);
+  const nextBot: ThreadBot = {
+    objective: objective.trim(),
+    skillPath: selectedSkill.trim(),
+    statePath: statePath.trim(),
+    freshAfterTurns: Number(turns),
+    ...(glyph ? { glyph } : {}),
+    ...(iconColor ? { iconColor } : {}),
+  };
+  const edited =
+    !Equal.equals(bot, nextBot) ||
+    (draftSyncCommand !== null && draftSyncCommand.trim() !== syncCommand);
   const [confirmingDisable, setConfirmingDisable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const update = useOrchestrationCommand(threadEnvironment.updateMetadata);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const persistSettings = async (value: ThreadBot | null) => {
+  const persistSettings = async (value: ThreadBot | null, reload: boolean) => {
     const botChanged = !Equal.equals(bot, value);
     if (botChanged) {
       const result = await update({
@@ -107,6 +130,8 @@ export function BotSettingsDialog({
       if (result._tag === "Failure")
         return gt`Could not save bot settings. Reopen settings and try again.`;
     }
+    // The skill reload belongs to the saved bot even if the separate sync command needs a retry.
+    if (reload) armFreshSession(scopedThreadKey(threadRef));
     const command = draftSyncCommand?.trim();
     if (!value || command === undefined || command === syncCommand) return null;
     if (!supportsSync)
@@ -131,13 +156,12 @@ export function BotSettingsDialog({
   const save = async (value: ThreadBot | null, reload = false) => {
     setSaving(true);
     setError(null);
-    const message = await persistSettings(value).catch(() => gt`Reopen settings and try again.`);
+    const message = await persistSettings(value, reload).catch(
+      () => gt`Reopen settings and try again.`,
+    );
     setSaving(false);
     if (message) setError(message);
-    else {
-      if (reload) armFreshSession(scopedThreadKey(threadRef));
-      setOpen(false);
-    }
+    else setOpen(false);
   };
   if (!shell) return null;
   return (
@@ -161,14 +185,19 @@ export function BotSettingsDialog({
           <DialogTitle>
             {confirmingDisable ? gt`Disable bot?` : bot ? gt`Bot settings` : gt`Make this a bot`}
           </DialogTitle>
-          <DialogDescription>
-            {confirmingDisable
-              ? gt`This removes the bot settings and returns this chat to the normal thread list. Conversation history and work files are kept. Existing automations continue until you disable them in Automations. A saved sync command becomes available again if you re-enable the bot.`
-              : gt`Keep a standing objective and work state across conversations.`}
-          </DialogDescription>
+          {!confirmingDisable && (
+            <DialogDescription>
+              {gt`Keep a standing objective and work state across conversations.`}
+            </DialogDescription>
+          )}
         </DialogHeader>
-        <DialogPanel hidden={confirmingDisable}>
-          {bot && (
+        <DialogPanel key={confirmingDisable ? "disable" : "settings"}>
+          {confirmingDisable && (
+            <DialogDescription>
+              {gt`This removes the bot settings and returns this chat to the normal thread list. Conversation history and work files are kept. Existing automations continue until you disable them in Automations. A saved sync command becomes available again if you re-enable the bot.`}
+            </DialogDescription>
+          )}
+          {bot && !confirmingDisable && (
             <div className="mb-5 flex flex-wrap items-center gap-3 border-b pb-4">
               <ToggleGroup
                 aria-label={gt`Conversation detail`}
@@ -203,21 +232,14 @@ export function BotSettingsDialog({
           )}
 
           <form
+            hidden={confirmingDisable}
             aria-label={gt`Bot settings`}
             aria-busy={saving}
             className="grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();
-              const data = new FormData(event.currentTarget);
               void save(
-                {
-                  objective: String(data.get("objective")).trim(),
-                  skillPath: String(data.get("skillPath")).trim(),
-                  statePath: String(data.get("statePath")).trim(),
-                  freshAfterTurns: Number(data.get("freshAfterTurns")),
-                  ...(glyph ? { glyph } : {}),
-                  ...(iconColor ? { iconColor } : {}),
-                },
+                nextBot,
                 (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "reload",
               );
             }}
@@ -235,33 +257,41 @@ export function BotSettingsDialog({
                   name="objective"
                   required
                   maxLength={8000}
-                  defaultValue={
-                    bot?.objective ??
-                    "Organize my engineering work, reconcile changes, and recommend the next action."
-                  }
+                  value={objective}
+                  onChange={(event) => {
+                    const field = event.currentTarget;
+                    field.setCustomValidity(field.value.trim() ? "" : gt`Required`);
+                    setObjective(field.value);
+                  }}
                 />
               </label>
               <div className="grid gap-4 sm:grid-cols-2">
                 <BotSkillPicker
                   onChange={setSelectedSkill}
                   threadRef={threadRef}
-                  defaultValue={bot?.skillPath ?? ""}
+                  value={selectedSkill}
                 />
-                <label className="grid min-w-0 gap-1.5 text-xs font-medium">
-                  <T>Durable work state path</T>
+                <div className="grid min-w-0 gap-1.5 text-xs font-medium">
+                  <label htmlFor="bot-state-path">
+                    <T>Durable work state path</T>
+                  </label>
                   <Input
+                    id="bot-state-path"
+                    aria-describedby={sharedPath ? "bot-state-path-hint" : undefined}
                     name="statePath"
+                    dir="ltr"
                     required
+                    pattern=".*\S.*"
                     maxLength={2048}
                     value={statePath}
                     onChange={(event) => setStatePath(event.target.value)}
                   />
                   {sharedPath && (
-                    <span className="text-xs text-muted-foreground">
+                    <span id="bot-state-path-hint" className="text-xs text-muted-foreground">
                       {gt`Also used by ${{ title: sharedPath.title }}. Save to share this work state.`}
                     </span>
                   )}
-                </label>
+                </div>
               </div>
               {supportsSync && (
                 <div className="grid gap-1.5">
@@ -272,6 +302,7 @@ export function BotSettingsDialog({
                     id="bot-sync-command"
                     aria-describedby="bot-sync-command-hint"
                     name="syncCommand"
+                    dir="ltr"
                     rows={2}
                     disabled={!canEditSync}
                     value={draftSyncCommand ?? syncCommand}
@@ -296,7 +327,8 @@ export function BotSettingsDialog({
                   min={0}
                   max={100}
                   required
-                  defaultValue={bot?.freshAfterTurns ?? DEFAULT_BOT_FRESH_AFTER_TURNS}
+                  value={turns}
+                  onChange={(event) => setTurns(event.target.value)}
                 />
               </label>
               <p className="text-xs text-muted-foreground">
@@ -317,32 +349,21 @@ export function BotSettingsDialog({
                 <Button type="submit" disabled={saving}>
                   {saving ? gt`Saving…` : gt`Save bot`}
                 </Button>
-                {bot &&
-                  freshSessions &&
-                  shell.latestRun != null &&
-                  selectedSkill.trim() !== bot.skillPath && (
-                    <Button type="submit" value="reload" disabled={saving}>
-                      <T>Save and reload on next message</T>
-                    </Button>
-                  )}
+                {bot && freshSessions && shell.latestRun != null && (
+                  <Button
+                    type="submit"
+                    value="reload"
+                    size="multiline"
+                    className="max-w-full"
+                    variant={edited ? "default" : "outline"}
+                    disabled={saving}
+                  >
+                    {edited ? <T>Save and reload on next message</T> : <T>Reload skill</T>}
+                  </Button>
+                )}
                 <Button variant="ghost" onClick={() => setOpen(false)}>
                   <T>Cancel</T>
                 </Button>
-                {bot &&
-                  freshSessions &&
-                  shell.latestRun != null &&
-                  selectedSkill.trim() === bot.skillPath && (
-                    <Button
-                      variant="outline"
-                      disabled={saving}
-                      onClick={() => {
-                        armFreshSession(scopedThreadKey(threadRef));
-                        setOpen(false);
-                      }}
-                    >
-                      <T>Reload skill</T>
-                    </Button>
-                  )}
                 {bot && (
                   <Button
                     variant="destructive-outline"
