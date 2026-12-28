@@ -414,11 +414,13 @@ function SidebarUpdateControl() {
       setIsConfirmingEverything(true);
       // Machines that still cache an older latest version add their rows while the dialog is open.
       setProviderCheck("dialog");
-      // With no app update on offer, a newer build found now adds this app's row too.
+      // Fork releases have a separate installer and never become an Electron update row.
       const appCheck =
-        bridge && action === "none" && canCheckForUpdate(state)
-          ? bridge.checkForUpdate()
-          : undefined;
+        action === "none" && canCheckFork
+          ? checkForkReleaseFromButton()
+          : bridge && action === "none" && canCheckForUpdate(state)
+            ? bridge.checkForUpdate()
+            : undefined;
       void Promise.allSettled([appCheck, checkProviderUpdates({ quiet: true })]).then(() =>
         setProviderCheck(null),
       );

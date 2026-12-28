@@ -306,6 +306,16 @@ export const listenForUpdates = Effect.fn("DesktopRemoteUpdates.listen")(functio
         });
         const { latest, changes } = yield* updates.subscribe;
         const disabledReason = Option.getOrNull(yield* updates.disabledReason);
+        const behindTarget = (version: string | null) => {
+          const target = request.targetVersion;
+          if (target === undefined || version === null) return false;
+          // A stable client can update a nightly host without switching tracks. As in
+          // the fleet planner, compare only the core version across tracks.
+          return desktopUpdateChannelOf(version) === desktopUpdateChannelOf(target)
+            ? compareSemverVersions(version, target) < 0
+            : compareSemverVersions(version.replace(/[-+].*$/, ""), target.replace(/[-+].*$/, "")) <
+                0;
+        };
         if (
           fork &&
           !updates.usesCustomFeed &&
@@ -327,6 +337,17 @@ export const listenForUpdates = Effect.fn("DesktopRemoteUpdates.listen")(functio
                 return;
               }
               const update = result.success;
+              if (behindTarget(update?.version ?? latest.currentVersion)) {
+                yield* publishReport(
+                  latest,
+                  {
+                    outcome: "failed",
+                    reason: `The desktop app found no build of ${request.targetVersion}.`,
+                  },
+                  request.requestId,
+                );
+                return;
+              }
               if (!update) {
                 yield* publishReport(latest, { outcome: "up-to-date" }, request.requestId);
                 return;
@@ -353,16 +374,6 @@ export const listenForUpdates = Effect.fn("DesktopRemoteUpdates.listen")(functio
           request.channel !== undefined &&
           request.targetVersion !== undefined &&
           desktopUpdateChannelOf(state.currentVersion) !== request.channel;
-        const behindTarget = (version: string | null) => {
-          const target = request.targetVersion;
-          if (target === undefined || version === null) return false;
-          // A stable client can update a nightly host without switching tracks. As in
-          // the fleet planner, compare only the core version across tracks.
-          return desktopUpdateChannelOf(version) === desktopUpdateChannelOf(target)
-            ? compareSemverVersions(version, target) < 0
-            : compareSemverVersions(version.replace(/[-+].*$/, ""), target.replace(/[-+].*$/, "")) <
-                0;
-        };
         const step = Effect.fn("DesktopRemoteUpdates.step")(function* (
           state: DesktopUpdateState,
         ): Effect.fn.Return<boolean, never, Scope.Scope> {

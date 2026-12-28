@@ -15,6 +15,7 @@ import {
   getForkUpdateState,
   macApplicationsTarget,
   parseSha256Sums,
+  startForkUpdateInstall,
 } from "./ForkUpdate.ts";
 import { makeRemoteForkUpdate } from "./RemoteForkUpdate.ts";
 import { createInitialDesktopUpdateState } from "./updateMachine.ts";
@@ -142,9 +143,16 @@ describe("remote fork updates", () => {
       assert.equal(update.version, "1.0.0");
       assert.isTrue(yield* update.ready);
       assert.equal((yield* getForkUpdateState(host)).tag, tag);
-      yield* discardForkUpdate(host);
+      tag = "v1.0.0+sidebar.11";
+      const newer = yield* prepare(state);
+      assert.isNotNull(newer);
       assert.isFalse(yield* update.ready);
-      assert.isString(yield* update.install);
+      tag = "v1.0.0+sidebar.10";
+      assert.equal((yield* Effect.result(prepare(state)))._tag, "Failure");
+      assert.isTrue(yield* newer.ready);
+      yield* discardForkUpdate(host);
+      assert.isFalse(yield* newer.ready);
+      assert.isString(yield* newer.install);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
@@ -165,20 +173,22 @@ describe("getForkUpdateState", () => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const dir = path.join(yield* fs.makeTempDirectoryScoped(), "fork-update");
-      const host = { dir, platform: "win32", arch: "x64", execPath: "", pid: 1 } as const;
+      const host = { dir, platform: "darwin", arch: "arm64", execPath: "", pid: 1 } as const;
       yield* fs.makeDirectory(dir);
-      yield* fs.writeFileString(path.join(dir, "setup.exe"), "");
+      yield* fs.writeFileString(path.join(dir, "setup.zip"), "");
+      const tag = "v1.0.0+sidebar.2";
       yield* fs.writeFileString(
         path.join(dir, "manifest.json"),
-        JSON.stringify({ tag: "v1+sidebar.2", file: "setup.exe", downloadedAt: 0 }),
+        JSON.stringify({ tag, file: "setup.zip", downloadedAt: 0 }),
       );
 
       yield* TestClock.adjust(FORK_UPDATE_KEEP_MS - 1);
       const kept = yield* getForkUpdateState(host);
       assert.strictEqual(kept.status, "downloaded");
-      assert.strictEqual(kept.tag, "v1+sidebar.2");
+      assert.strictEqual(kept.tag, tag);
 
       yield* TestClock.adjust(1);
+      assert.strictEqual((yield* startForkUpdateInstall(host, tag)).status, "idle");
       assert.strictEqual((yield* getForkUpdateState(host)).status, "idle");
       assert.isFalse(yield* fs.exists(dir));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

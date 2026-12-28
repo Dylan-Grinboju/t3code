@@ -102,6 +102,9 @@ describe("DesktopRemoteUpdates", () => {
       harness,
       ({ requests, takeTerminalReport, commits }) =>
         Effect.gen(function* () {
+          yield* Queue.offer(requests, { ...request("newer"), targetVersion: "1.2.5" });
+          assert.equal((yield* takeTerminalReport).outcome, "failed");
+          assert.deepEqual(harness.installSteps, []);
           yield* Queue.offer(requests, request("fork"));
           const report = yield* takeTerminalReport;
           assert.equal(report.outcome, "ready-to-install");
