@@ -89,6 +89,19 @@ it("does not read thread detail before the server has the thread", async () => {
   expect(entities.detailRefs).not.toContainEqual(threadRef);
 });
 
+it("keeps current screenshots visible when the browser cannot save the shelf", async () => {
+  setup();
+  localStorage.removeItem(THREAD_SHELF_STORAGE_KEY);
+  useThreadShelfStore.setState({ shelves: {} });
+  using _failed = vi.spyOn(useThreadShelfStore.getState(), "rememberImages").mockReturnValue(false);
+  await using screen = await render(<ThreadShelf threadRef={threadRef} />, {
+    router: "/shelf-env/shelf-thread",
+  });
+  expect(
+    screen.container.querySelector('[aria-label="Open screenshot: screen.png"]'),
+  ).not.toBeNull();
+});
+
 it("pins the selected passage beside Cite, navigates back to its exact source, and unpins it", async () => {
   setup();
   localStorage.removeItem(THREAD_SHELF_STORAGE_KEY);

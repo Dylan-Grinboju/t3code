@@ -225,7 +225,7 @@ export function AssistantSelectionToolbar({
     };
   }, [hiddenThread, threadRef, view, viewport]);
 
-  useTypeToCiteListener(selection !== null && !backgroundThread, (comment) => {
+  useTypeToCiteListener(selection !== null && !hiddenThread, (comment) => {
     if (
       !selection ||
       !onCite ||

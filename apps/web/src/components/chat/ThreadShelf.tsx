@@ -5,14 +5,11 @@ import type { ChatImageAttachment } from "@t3tools/contracts/chatAttachment";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { ImageIcon, PinIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { useComposerThreadDraft, type DraftId } from "../../composerDraftStore";
-import {
-  assistantCitationNavigation,
-  sideChatParentId,
-} from "../../lib/assistantCitationNavigation";
+import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
 import {
   resolveThreadDetailRef,
   useQuietThreadShell,
@@ -21,6 +18,7 @@ import {
 import {
   collectShelfImages,
   EMPTY_THREAD_SHELF,
+  mergeShelfImages,
   shelfPinKey,
   useThreadShelfStore,
 } from "../../threadShelfStore";
@@ -58,16 +56,24 @@ export function ThreadShelf({
   );
   const navigate = useNavigate();
   const [visibleCount, setVisibleCount] = useState(6);
+  const availableImages = mergeShelfImages(shelf.images, images);
+  const failed = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retains server attachment references in local storage when history pages enter or leave the client
   useEffect(() => {
-    reportShelfWrite(useThreadShelfStore.getState().rememberImages(threadRef, images));
-  }, [threadRef, images]);
-  const pendingImages = draft.images.filter((image) => !shelf.dismissedImages.includes(image.id));
-  const savedImages = shelf.images.filter(
-    (image) =>
-      !shelf.dismissedImages.includes(image.id) &&
-      !pendingImages.some((pending) => pending.id === image.id),
+    const saved =
+      availableImages === shelf.images ||
+      useThreadShelfStore.getState().rememberImages(threadRef, images);
+    if (!saved && !failed.current) reportShelfWrite(false);
+    failed.current = !saved;
+  }, [threadRef, images, availableImages, shelf.images]);
+  const hidden = new Set(shelf.dismissedImages);
+  const pendingImages = draft.images.filter((image) => !hidden.has(image.id));
+  const savedImages = availableImages.filter(
+    (image) => !hidden.has(image.id) && !pendingImages.some((pending) => pending.id === image.id),
   );
+  const canRestoreImages =
+    pendingImages.length < draft.images.length ||
+    availableImages.some((image) => hidden.has(image.id));
   const count = shelf.pins.length + savedImages.length + pendingImages.length;
   return (
     <section
@@ -100,11 +106,10 @@ export function ThreadShelf({
               aria-label={gt`Go to pinned text: ${{ text: citation.text }}`}
               className="block w-full rounded-lg py-2 pr-8 pl-2 text-left text-xs leading-relaxed hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
               onClick={() =>
-                void navigate(
-                  assistantCitationNavigation(
-                    citation,
-                    citation.threadId === threadRef.threadId ? sideChatParentId(shell) : null,
-                  ),
+                openAssistantCitation(
+                  navigate,
+                  citation,
+                  citation.threadId === threadRef.threadId ? sideChatParentId(shell) : null,
                 )
               }
             >
@@ -142,7 +147,7 @@ export function ThreadShelf({
             <T>Show more screenshots</T>
           </Button>
         ) : null}
-        {shelf.dismissedImages.length > 0 ? (
+        {canRestoreImages ? (
           <Button
             size="xs"
             variant="ghost"

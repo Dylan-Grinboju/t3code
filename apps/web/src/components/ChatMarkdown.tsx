@@ -1436,7 +1436,7 @@ const ChatMarkdownRendererContext = React.createContext<
 >(null!);
 
 // Isolate streamed source text from the renderer context; only offset-based renderers need it.
-const ChatMarkdownTextContext = React.createContext("");
+const ChatMarkdownTextContext = React.createContext({ text: "", offset: 0 });
 
 // A quote card is a block. These say nothing else shares its paragraph or list item on that side.
 const LIST_MARKER = String.raw`(?:[-*+]|\d+[.)])[ \t]+`;
@@ -1657,7 +1657,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       renderContextReference,
       windowsDrivePaths,
     } = use(ChatMarkdownRendererContext);
-    const text = use(ChatMarkdownTextContext);
+    const { text } = use(ChatMarkdownTextContext);
     const citation = href ? parseAssistantCitationHref(href) : null;
     const before = node?.position?.start.offset;
     const after = node?.position?.end.offset;
@@ -2287,7 +2287,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       onRunShellCommand,
       previewMarkdownFences,
     } = use(ChatMarkdownRendererContext);
-    const text = use(ChatMarkdownTextContext);
+    const { text, offset } = use(ChatMarkdownTextContext);
     const codeBlock = extractCodeBlock(children);
     if (!codeBlock) {
       return <pre {...props}>{children}</pre>;
@@ -2322,7 +2322,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         <ForkDraftCardFence
           label={draftFence.label}
           code={codeBlock.code}
-          offset={Number(node?.properties.dataSpeechStart ?? node?.position?.start.offset)}
+          offset={offset + Number(node?.position?.start.offset)}
         >
           <MarkdownCodeBlock
             code={codeBlock.code}
@@ -2615,7 +2615,7 @@ const MarkdownSource = memo(function MarkdownSource({
   }, [render, entry, cache]);
   const islandState = use(ChatMarkdownRendererContext);
   return (
-    <ChatMarkdownTextContext value={text}>
+    <ChatMarkdownTextContext value={{ text, offset }}>
       {islandState
         ? renderHastWithIslands(entry.tree, markdownIslandOptions(islandState))
         : render.element(entry)}
@@ -2718,7 +2718,7 @@ function ChatMarkdown({
         : text.includes("★ Insight")),
   });
   const sources = tree ? (
-    <ChatMarkdownTextContext value={text}>
+    <ChatMarkdownTextContext value={{ text, offset: 0 }}>
       {renderHastWithIslands(tree, markdownIslandOptions(componentState))}
     </ChatMarkdownTextContext>
   ) : streamingBlocks === null ? (
