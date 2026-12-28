@@ -2638,6 +2638,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
   );
   const loadReasoning = Effect.fn("CodexAdapter.loadReasoning")(function* (
     selection: ModelSelection | undefined,
+    configuredEffort: string | undefined,
   ) {
     const reasoningEffort =
       selection === undefined
@@ -2648,7 +2649,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           );
     return {
       reasoningEffort,
-      subagentLimit: codexSubagentLimit(yield* readLimits, reasoningEffort),
+      subagentLimit: codexSubagentLimit(yield* readLimits, reasoningEffort ?? configuredEffort),
     };
   });
   // The elicitation handler shows T3 Code's own requests and passes on the person's answer to each.
@@ -2903,7 +2904,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               }),
             );
         // Read per thread: a workspace's project config can add its own servers.
-        const readMcpServerNames = (cwd: string | null | undefined) =>
+        const readThreadConfig = (cwd: string | null | undefined) =>
           ensureInitialized.pipe(
             Effect.andThen(
               client.request("config/read", {
@@ -2911,10 +2912,16 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 includeLayers: false,
               }),
             ),
-            Effect.map((response) => codexMcpServerNames(response.config)),
+            Effect.map(({ config }) => ({
+              mcpServerNames: codexMcpServerNames(config),
+              configuredEffort: config.model_reasoning_effort ?? undefined,
+            })),
             Effect.catch(() =>
               Effect.logDebug("Codex config read failed.").pipe(
-                Effect.as(NO_CODEX_MCP_SERVER_NAMES),
+                Effect.as({
+                  mcpServerNames: NO_CODEX_MCP_SERVER_NAMES,
+                  configuredEffort: undefined,
+                }),
               ),
             ),
             withAppServerDeadline("config/read"),
@@ -9543,7 +9550,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const mcpServerNames = config === undefined ? undefined : codexMcpServerNames(config);
             const pinned = loadedConfig.get(threadId);
             const reasoningEffort = codexReasoningEffort(models, turnInput.modelSelection);
-            const subagentLimit = codexSubagentLimit(yield* readLimits, reasoningEffort);
+            const subagentLimit = codexSubagentLimit(
+              yield* readLimits,
+              reasoningEffort ?? config?.model_reasoning_effort ?? undefined,
+            );
             const asyncCompaction = yield* backgroundCompactionEnabled;
             if (pinned !== undefined && pinned.subagentLimit !== subagentLimit && !mcpServerNames) {
               return yield* toProtocolError(
@@ -9561,7 +9571,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             ) {
               // Only a fresh load drops the removed server's override, adds T3's servers after a
               // background load without them, or changes compaction or the agent limit.
-              // Like withLoadedThread, resume with the thread's saved model and cwd.
               yield* unsubscribeNativeThread(threadId);
               loadedConfig.delete(threadId);
               yield* resumeNativeThread(threadId, mcpServerNames, {
@@ -9577,6 +9586,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     mcpServerNames,
                   ),
                   mcpServerNames,
+                  runtimePolicy: turnInput.runtimePolicy,
                   reasoningEffort,
                   subagentLimit,
                 }),
@@ -10036,8 +10046,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   Effect.orElseSucceed(() => undefined),
                   withAppServerDeadline("thread/read"),
                   Effect.flatMap((cwd) =>
-                    readMcpServerNames(cwd).pipe(
-                      Effect.flatMap((names) =>
+                    readThreadConfig(cwd).pipe(
+                      Effect.flatMap(({ mcpServerNames: names }) =>
                         Effect.all([
                           readThreadMcpSession(providerThread.appThreadId, cwd, names),
                           Effect.succeed(names),
@@ -10241,25 +10251,20 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           ensureThread: (threadInput) =>
             rejectIfRetired.pipe(
               Effect.andThen(ensureInitialized),
-              Effect.andThen(
-                Effect.all([
-                  readMcpServerNames(threadInput.runtimePolicy.cwd).pipe(
-                    Effect.flatMap((names) =>
-                      Effect.all([
-                        readThreadMcpSession(
-                          threadInput.threadId,
-                          threadInput.runtimePolicy.cwd,
-                          names,
-                        ),
-                        Effect.succeed(names),
-                      ]),
-                    ),
+              Effect.andThen(readThreadConfig(threadInput.runtimePolicy.cwd)),
+              Effect.flatMap(({ mcpServerNames, configuredEffort }) =>
+                Effect.all({
+                  mcpSession: readThreadMcpSession(
+                    threadInput.threadId,
+                    threadInput.runtimePolicy.cwd,
+                    mcpServerNames,
                   ),
-                  loadReasoning(threadInput.modelSelection),
-                  backgroundCompactionEnabled,
-                ]),
+                  mcpServerNames: Effect.succeed(mcpServerNames),
+                  reasoning: loadReasoning(threadInput.modelSelection, configuredEffort),
+                  backgroundCompaction: backgroundCompactionEnabled,
+                }),
               ),
-              Effect.flatMap(([[mcpSession, mcpServerNames], reasoning, backgroundCompaction]) =>
+              Effect.flatMap(({ mcpSession, mcpServerNames, reasoning, backgroundCompaction }) =>
                 client
                   .request("thread/start", {
                     ...codexThreadRuntimeParams({
@@ -10323,9 +10328,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               const nativeThreadId = yield* getNativeThreadId(threadInput.providerThread);
               const appThreadId = threadInput.threadId ?? threadInput.providerThread.appThreadId;
               if (appThreadId != null) appThreadByNativeThread.set(nativeThreadId, appThreadId);
-              const mcpServerNames = yield* readMcpServerNames(threadInput.runtimePolicy?.cwd);
+              const { mcpServerNames, configuredEffort } = yield* readThreadConfig(
+                threadInput.runtimePolicy?.cwd,
+              );
               const asyncCompaction = yield* backgroundCompactionEnabled;
-              const reasoning = yield* loadReasoning(threadInput.modelSelection);
+              const reasoning = yield* loadReasoning(threadInput.modelSelection, configuredEffort);
               const resume = resumeNativeThread(nativeThreadId, mcpServerNames, {
                 excludeTurns: true,
                 ...codexThreadRuntimeParams({
@@ -11716,7 +11723,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               // thread/revert requires the thread loaded in this app-server; resume after restart or idle release.
               // Like withLoadedThread, resume with the thread's saved model and cwd, not the session's.
               if (!loaded) {
-                const mcpServerNames = yield* readMcpServerNames(cwd);
+                const { mcpServerNames } = yield* readThreadConfig(cwd);
                 const asyncCompaction = yield* backgroundCompactionEnabled;
                 yield* resumeNativeThread(threadId, mcpServerNames, {
                   excludeTurns: true,
@@ -11775,14 +11782,16 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             function* (threadInput) {
               const threadId = yield* getNativeThreadId(threadInput.sourceProviderThread);
               const boundary = yield* resolveCodexForkBoundary(threadInput);
-              const mcpServerNames = yield* readMcpServerNames(threadInput.runtimePolicy?.cwd);
+              const { mcpServerNames, configuredEffort } = yield* readThreadConfig(
+                threadInput.runtimePolicy?.cwd,
+              );
               const forkBackgroundCompaction = yield* backgroundCompactionEnabled;
               const mcpSession = yield* readThreadMcpSession(
                 threadInput.targetThreadId,
                 threadInput.runtimePolicy?.cwd,
                 mcpServerNames,
               );
-              const reasoning = yield* loadReasoning(threadInput.modelSelection);
+              const reasoning = yield* loadReasoning(threadInput.modelSelection, configuredEffort);
               const fork = client.request("thread/fork", {
                 threadId,
                 excludeTurns: true,
