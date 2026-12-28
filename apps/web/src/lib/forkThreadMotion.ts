@@ -78,8 +78,10 @@ export function animateSentBubble(node: HTMLElement | null) {
   if (!node || !pendingSend || pendingSend.id !== node.dataset.sentMessageId) return;
   const { at } = pendingSend;
   pendingSend = undefined;
-  if (performance.now() - at > 2000 || !node.closest("[data-thread-motion]")) return;
-  const duration = parseFloat(getComputedStyle(node).getPropertyValue("--thread-motion-duration"));
+  if (performance.now() - at > 2000) return;
+  const duration = Number(
+    node.closest<HTMLElement>("[data-sent-bubble-duration]")?.dataset.sentBubbleDuration,
+  );
   if (!(duration > 0)) return;
   const animation = node.animate(
     [
