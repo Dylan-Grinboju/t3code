@@ -631,6 +631,10 @@ it("lists a linked issue when the project root is not a repository", async () =>
   using fixture = setup({
     workspaceRoot: "/work/plain",
     folder: "/work/plain",
+    message: [
+      "https://example.atlassian.net/boards/1?selectedIssue=PROJ-7",
+      "https://another.atlassian.net/browse/PROJ-7",
+    ].join(" "),
     issues: [
       decodeIssueLink({
         tracker: "jira",
@@ -652,6 +656,10 @@ it("lists a linked issue when the project root is not a repository", async () =>
   await expect
     .element(page.getByRole("link", { name: "Issue PROJ-7: Linked from a plain folder" }))
     .toBeInTheDocument();
+  const jira = page.getByRole("region", { name: "Jira" });
+  await expect.element(jira.getByText("PROJ-7", { exact: true })).toHaveLength(1);
+  await act(() => updateClientSettings({ threadDetailsItems: { branch: false, links: true } }));
+  await expect.element(jira.getByText("PROJ-7", { exact: true })).toHaveLength(2);
 });
 
 it("gives screen readers the context row's details in its name, on an element with a role", async () => {

@@ -348,6 +348,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 environmentId={props.environmentId}
                 threadId={props.threadId}
                 visiblePullRequests={visiblePullRequests}
+                showLinkedIssues={visible.branch}
                 pullRequestSlotRef={setPullRequestSlot}
               />
             ) : null,

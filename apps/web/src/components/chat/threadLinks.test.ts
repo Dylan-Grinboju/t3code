@@ -60,14 +60,17 @@ describe("thread links", () => {
         streaming: false,
         text: "Opened [the PR](https://github.com/Acme/App/pull/3) for LIM-1.",
       }),
-      row({ type: "user_message", text: "See https://github.com/acme/app/pull/3/files" }),
+      row({
+        type: "user_message",
+        text: "See https://github.com/acme/app/pull/3,https://github.com/acme/app/pull/5",
+      }),
       row({
         type: "assistant_message",
         streaming: true,
         text: "https://github.com/acme/app/pull/4",
       }),
     ]);
-    expect(links.map((link) => link.label)).toEqual(["acme/app#3", "LIM-1"]);
+    expect(links.map((link) => link.label)).toEqual(["acme/app#5", "acme/app#3", "LIM-1"]);
   });
 
   it("reads a Jira Cloud link through the connected site's account and its bound project", () => {
