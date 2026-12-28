@@ -1,7 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -18,7 +16,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
 
 const state = vi.hoisted(() => ({
-  keybindings: [] as ResolvedKeybindingsConfig,
   params: {} as Record<string, string>,
   workspaceAvailable: true,
   navigate: vi.fn(),
@@ -35,10 +32,6 @@ vi.mock(import("./workflows/useWorkflowEnvironmentIds"), () => ({
 vi.mock(import("./preview/openPreviewSession"), async (original) => ({
   ...(await original()),
   openPreviewSession: state.openPreview,
-}));
-vi.mock(import("@effect/atom-react"), async (original) => ({
-  ...(await original()),
-  useAtomValue: (() => state.keybindings) as never,
 }));
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
@@ -87,8 +80,10 @@ vi.mock(import("../state/server"), async (original) => {
   const actual = await original();
   const { Atom } = await import("effect/reactivity");
   const workflows = Atom.keepAlive(Atom.make<unknown>(null));
+  const { DEFAULT_RESOLVED_KEYBINDINGS } = await import("@t3tools/shared/keybindings");
   return {
     ...actual,
+    primaryServerKeybindingsAtom: Atom.make(DEFAULT_RESOLVED_KEYBINDINGS),
     serverEnvironment: {
       ...actual.serverEnvironment,
       workflowsLive: (() => workflows) as never,
@@ -146,7 +141,6 @@ function setWorkflowRuns(result: readonly string[] | "pending" | "failed") {
 function setup() {
   vi.clearAllMocks();
   Object.assign(state, {
-    keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     params: {},
     workspaceAvailable: true,
     workflowIds: ["remote"],
@@ -285,6 +279,27 @@ describe("root reopen shortcut", () => {
       selectedHost: "github.com",
       selectedEnvironmentId: "remote",
     });
+  });
+
+  it("sends history shortcuts only to the selected desktop browser", async () => {
+    setup();
+    state.params = { ...ref };
+    localStorage.setItem("t3code:fork-tab-history", "true");
+    using _storage = { [Symbol.dispose]: () => localStorage.removeItem("t3code:fork-tab-history") };
+    useRightPanelStore.getState().openBrowser(ref, "page");
+    await using _view = await renderShortcut();
+    const historyShortcut = (id: string) =>
+      expect.objectContaining({
+        command: "navigation.back",
+        runtimeTabId: JSON.stringify([ref.environmentId, ref.threadId, null, id]),
+      });
+    expect(state.setShortcuts).toHaveBeenLastCalledWith(
+      expect.arrayContaining([historyShortcut("page")]),
+    );
+    await act(() => useRightPanelStore.getState().openBrowser(ref, "other"));
+    expect(state.setShortcuts).toHaveBeenLastCalledWith(
+      expect.arrayContaining([historyShortcut("other")]),
+    );
   });
 
   it("forwards thread.copyReference to the desktop preview bridge", async () => {

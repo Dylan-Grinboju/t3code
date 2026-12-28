@@ -1978,9 +1978,7 @@ export function selectActiveRightPanel(
   byThreadKey: Record<string, ThreadRightPanelState>,
   ref: ScopedThreadRef | null | undefined,
 ): RightPanelKind | null {
-  const state = selectThreadRightPanelState(byThreadKey, ref);
-  if (!state.isOpen) return null;
-  return state.surfaces.find((surface) => surface.id === state.activeSurfaceId)?.kind ?? null;
+  return selectActiveRightPanelSurface(byThreadKey, ref)?.kind ?? null;
 }
 
 export function selectActiveRightPanelSurface(
@@ -1988,7 +1986,7 @@ export function selectActiveRightPanelSurface(
   ref: ScopedThreadRef | null | undefined,
 ): RightPanelSurface | null {
   const state = selectThreadRightPanelState(byThreadKey, ref);
-  if (!state.isOpen) return null;
+  if (!state.isOpen || state.chatTabActive) return null;
   return selectSelectedRightPanelSurface(byThreadKey, ref);
 }
 

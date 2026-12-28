@@ -16,7 +16,12 @@ import type { MessageResolver } from "../../i18n/messages";
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
-import { isSideChatOf, openThreadTab, promoteThreadTab } from "../../lib/threadTabs";
+import {
+  isSideChatOf,
+  openThreadTab,
+  promoteThreadTab,
+  tabHostWorktreePath,
+} from "../../lib/threadTabs";
 import { newThreadId } from "../../lib/utils";
 import { hostRightPanel, type ThreadSurface } from "../../rightPanelStore";
 import {
@@ -29,8 +34,10 @@ import { useEnvironmentScope } from "../../state/session";
 import { useEnvironmentShellHasSnapshot, useEnvironmentShellStatus } from "../../state/shell";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { useThreadPopout } from "../../threadPopoutStore";
 import { buildThreadRouteParams, isThreadRouteSnapshotAuthoritative } from "../../threadRoutes";
 import ChatView from "../ChatView";
+import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { useOpenThreadFamily } from "../ThreadRouteView";
 import { Button } from "../ui/button";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
@@ -56,6 +63,7 @@ export default function ThreadSurfacePane(
 ) {
   const { surface, onBackToSubagents: _back, onOpenInMainView: _open, ...pane } = props;
   const threadRef = scopeThreadRef(pane.parentRef.environmentId, surface.threadId);
+  const poppedOut = useThreadPopout(threadRef) !== undefined;
   const shell = useQuietThreadShell(threadRef);
   const shellStatus = useEnvironmentShellStatus(threadRef.environmentId);
   useOpenThreadFamily(threadRef, shell === null && isThreadRouteSnapshotAuthoritative(shellStatus));
@@ -66,6 +74,7 @@ export default function ThreadSurfacePane(
   ) {
     return <SideThreadPane {...props} />;
   }
+  if (poppedOut) return <PoppedOutThreadState threadRef={threadRef} />;
   return <ThreadTabPane {...pane} threadId={surface.threadId} />;
 }
 
@@ -76,7 +85,7 @@ const NEW_WORKTREE = "new-worktree";
 
 function checkoutLabel(
   worktreePath: string | null,
-  mainWorktreePath: string | null,
+  mainWorktreePath: string | null | undefined,
   resolve: MessageResolver,
 ) {
   if (worktreePath === mainWorktreePath) return resolve(msg("Main thread's checkout"));
@@ -88,16 +97,16 @@ function checkoutLabel(
 function projectWorktrees(
   threadRef: ScopedThreadRef,
   projectId: string,
-  exclude: ReadonlySet<string>,
+  mainWorktreePath: string | null | undefined,
 ) {
   const worktrees = new Map<string, string | null>();
   for (const thread of readThreadShells()) {
     if (thread.environmentId !== threadRef.environmentId || thread.projectId !== projectId)
       continue;
-    if (thread.worktreePath === null || exclude.has(thread.worktreePath)) continue;
+    if (thread.worktreePath === null || thread.worktreePath === mainWorktreePath) continue;
     if (!worktrees.has(thread.worktreePath)) worktrees.set(thread.worktreePath, thread.branch);
   }
-  return [...worktrees];
+  return worktrees;
 }
 
 /** Picks the checkout of a thread tab that has no messages yet. */
@@ -116,10 +125,11 @@ function ThreadTabCheckoutMenu(props: {
   });
   if (shell === null || main === null) return null;
   const current = shell.worktreePath;
-  const value =
-    current === main.worktreePath ? MAIN_CHECKOUT : current === null ? PROJECT_FOLDER : current;
+  const mainPath = tabHostWorktreePath(main, shell);
+  const worktrees = projectWorktrees(props.threadRef, shell.projectId, mainPath);
+  const value = current === mainPath ? MAIN_CHECKOUT : current === null ? PROJECT_FOLDER : current;
   const choose = async (next: string) => {
-    if (next === value) return;
+    if (next === value || (next === MAIN_CHECKOUT && mainPath === undefined)) return;
     if (next === NEW_WORKTREE && current === null) {
       props.onMakeMain();
       return;
@@ -129,11 +139,7 @@ function ThreadTabCheckoutMenu(props: {
         ? { worktreePath: main.worktreePath, branch: main.branch }
         : next === PROJECT_FOLDER || next === NEW_WORKTREE
           ? { worktreePath: null, branch: null }
-          : {
-              worktreePath: next,
-              branch:
-                readThreadShells().find((thread) => thread.worktreePath === next)?.branch ?? null,
-            };
+          : { worktreePath: next, branch: worktrees.get(next) ?? null };
     const result = await updateMetadata({
       environmentId: props.threadRef.environmentId,
       input: { threadId: props.threadRef.threadId, ...target, expectedEmpty: true },
@@ -153,26 +159,22 @@ function ThreadTabCheckoutMenu(props: {
     <Menu>
       <MenuTrigger render={<Button variant="ghost" size="xs" aria-label={gt`Checkout`} />}>
         {current === null ? <FolderIcon /> : <FolderGitIcon />}
-        <span className="max-w-32 truncate">
-          {checkoutLabel(current, main.worktreePath, messages)}
-        </span>
+        <span className="max-w-32 truncate">{checkoutLabel(current, mainPath, messages)}</span>
         <ChevronDownIcon />
       </MenuTrigger>
       <MenuPopup align="end">
         <MenuRadioGroup value={value} onValueChange={(next) => void choose(String(next))}>
-          <MenuRadioItem value={MAIN_CHECKOUT} closeOnClick>
-            <T>Main thread's checkout</T>
-          </MenuRadioItem>
-          {main.worktreePath === null ? null : (
+          {mainPath === undefined ? null : (
+            <MenuRadioItem value={MAIN_CHECKOUT} closeOnClick>
+              <T>Main thread's checkout</T>
+            </MenuRadioItem>
+          )}
+          {mainPath === null ? null : (
             <MenuRadioItem value={PROJECT_FOLDER} closeOnClick>
               <T>Project folder</T>
             </MenuRadioItem>
           )}
-          {projectWorktrees(
-            props.threadRef,
-            shell.projectId,
-            new Set(main.worktreePath === null ? [] : [main.worktreePath]),
-          ).map(([path, branch]) => (
+          {[...worktrees].map(([path, branch]) => (
             <MenuRadioItem key={path} value={path} closeOnClick>
               <span className="flex min-w-0 flex-col">
                 <span className="truncate">{branch ?? checkoutLabel(path, null, messages)}</span>

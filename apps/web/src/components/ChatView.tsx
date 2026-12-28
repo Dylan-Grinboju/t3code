@@ -5,7 +5,6 @@ import {
   composerShortcutEmpty,
 } from "@t3tools/client-runtime/composer-shortcut-context";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { resolveThreadOrigin } from "@t3tools/client-runtime/thread-origin";
 import { useThreadTitle } from "../state/threadTitles";
@@ -279,6 +278,7 @@ import { toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
 import { isInSideChatPane, type SideChatParentPanel } from "~/lib/sideChatPane";
+import { tabHostWorktreePath } from "~/lib/threadTabs";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
   lockSelectionDuringTimelineDrag,
@@ -634,9 +634,6 @@ function createPromptHistoryReader(input: {
   };
 }
 
-const selectShellWorktreePath = (shell: EnvironmentThreadShell | null) =>
-  shell?.worktreePath ?? null;
-
 export default function ChatView(props: ChatViewProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -655,10 +652,6 @@ export default function ChatView(props: ChatViewProps) {
   // A thread pop-out draws the whole workspace in its own window. It is pinned to its thread:
   // only the main window's chat follows the app's route and takes app-wide actions.
   const poppedOut = !embedded && view !== window;
-  const panelHostWorktreePath = useQuietThreadShellSelector(
-    parentPanel?.hostRef ?? null,
-    selectShellWorktreePath,
-  );
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
@@ -1340,10 +1333,12 @@ export default function ChatView(props: ChatViewProps) {
     ? withoutConversationSurfaces(storedRightPanelState)
     : storedRightPanelState;
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
-  const activeRightPanelSurface = rightPanelState.isOpen
-    ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
-      null)
-    : null;
+  const activeRightPanelSurface =
+    rightPanelState.isOpen && !rightPanelState.chatTabActive
+      ? (rightPanelState.surfaces.find(
+          (surface) => surface.id === rightPanelState.activeSurfaceId,
+        ) ?? null)
+      : null;
   const diffOpen = activeRightPanelSurface?.kind === "diff";
   const activePreviewMiniPlayer = usePreviewMiniPlayerStore((state) =>
     selectThreadPreviewMiniPlayer(state.byThreadKey, activeThreadRef),
@@ -2417,7 +2412,7 @@ export default function ChatView(props: ChatViewProps) {
       ? activePreviewMiniPlayer
       : null;
   const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
-  const detailsCardThread = embedded ? null : activeThreadRef;
+  const detailsCardThread = embedded && threadTabDetails === null ? null : activeThreadRef;
   const threadPanelInlineOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
   );
@@ -3450,6 +3445,10 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
   const turnNavigationRef = useRef<TimelineTurnNavigation>(null);
   const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
+    if (maximizedChat === "tab") {
+      closePreviewPanelStable();
+      return;
+    }
     if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
@@ -3474,7 +3473,7 @@ export default function ChatView(props: ChatViewProps) {
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
       "rightPanel.close": ({ event }) => {
-        if (!activeRightPanelSurface) return false;
+        if (!activeRightPanelSurface && maximizedChat !== "tab") return false;
         if (!event.repeat) closeActiveRightPanelSurfaceStable();
       },
       "thread.copyReference": ({ event }) => {
@@ -3582,7 +3581,7 @@ export default function ChatView(props: ChatViewProps) {
     !isSubagentThread &&
     serverConfig?.environment.capabilities.sideChats === true;
   const newThreadTab = useNewThreadTab(
-    !embedded && canOperateThread && isServerThread ? activeThreadRef : null,
+    !embedded && !poppedOut && canOperateThread && isServerThread ? activeThreadRef : null,
   );
   const sideChat = useSideChat({
     threadRef: sideChatsOffered && isServerThread ? activeThreadRef : null,
@@ -3595,6 +3594,9 @@ export default function ChatView(props: ChatViewProps) {
     },
   });
   // An embedded thread's commands run in its host's terminal, which is the host's checkout.
+  const panelHostWorktreePath = useQuietThreadShellSelector(parentPanel?.hostRef ?? null, (host) =>
+    tabHostWorktreePath(host, activeThread),
+  );
   const runsOutsideHostCheckout =
     embedded && (activeThread?.worktreePath ?? null) !== panelHostWorktreePath;
   // A maximized panel covers the terminal drawer the command runs in.
@@ -4143,13 +4145,17 @@ export default function ChatView(props: ChatViewProps) {
 
   const rightPanelContent = activeThreadRef ? (
     <ThreadRightPanelSurfaceContent
-      surface={renderedRightPanelSurface}
+      surface={
+        maximizedChat === "tab" && renderedRightPanelSurface?.kind === "thread"
+          ? null
+          : renderedRightPanelSurface
+      }
       surfaces={renderedRightPanelSurfaces}
       activeSurfaceId={activeRightPanelSurface?.id ?? null}
       threadRef={activeThreadRef}
       serverThreadRef={routeKind === "server" ? routeThreadRef : null}
       environmentId={activeThread.environmentId}
-      visible={rightPanelOpen}
+      visible={rightPanelOpen && maximizedChat !== "tab"}
       composerDraftTarget={composerDraftTarget}
       keybindings={keybindings}
       previewScripts={activeProject ? activeProjectScripts : undefined}
@@ -5160,7 +5166,7 @@ export default function ChatView(props: ChatViewProps) {
       {embedded || backgroundThread || poppedOut ? null : (
         <ThreadHandoffFollower shell={activeThreadShell} />
       )}
-      <ThreadVisitWatermark threadRef={routeThreadRef} />
+      <ThreadVisitWatermark threadRef={routeThreadRef} visible={maximizedChat !== "collapsed"} />
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}
         onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}

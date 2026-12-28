@@ -806,8 +806,27 @@ describe("PreviewManager", () => {
           hostWebContents: { isDestroyed: () => false, send: hostSend },
         });
         yield* manager.setForwardedShortcuts([
-          { command: "navigation.back", shortcut: parseKeybindingShortcut("BrowserBack")! },
-          { command: "navigation.forward", shortcut: parseKeybindingShortcut("BrowserForward")! },
+          {
+            command: "navigation.back",
+            shortcut: parseKeybindingShortcut("BrowserBack")!,
+            runtimeTabId: "other",
+          },
+        ]);
+        press("mouseUp", "back");
+        expect(hostSend).not.toHaveBeenCalled();
+        expect(goBack).toHaveBeenCalledTimes(2);
+        goBack.mockClear();
+        yield* manager.setForwardedShortcuts([
+          {
+            command: "navigation.back",
+            shortcut: parseKeybindingShortcut("BrowserBack")!,
+            runtimeTabId: "tab_mouse_navigation",
+          },
+          {
+            command: "navigation.forward",
+            shortcut: parseKeybindingShortcut("BrowserForward")!,
+            runtimeTabId: "tab_mouse_navigation",
+          },
         ]);
         press("mouseDown", "back");
         press("mouseUp", "back");
@@ -817,11 +836,11 @@ describe("PreviewManager", () => {
           ["desktop:menu-action", "navigation.back"],
           ["desktop:menu-action", "navigation.forward"],
         ]);
-        expect(goBack).toHaveBeenCalledOnce();
+        expect(goBack).not.toHaveBeenCalled();
         expect(goForward).toHaveBeenCalledOnce();
         yield* manager.setForwardedShortcuts([]);
         press("mouseUp", "back");
-        expect(goBack).toHaveBeenCalledTimes(2);
+        expect(goBack).toHaveBeenCalledOnce();
       }),
     ),
   );
@@ -866,6 +885,16 @@ describe("PreviewManager", () => {
         expect(
           (older.webContents as Electron.WebContents).setIgnoreMenuShortcuts,
         ).toHaveBeenLastCalledWith(false);
+        expect(send).not.toHaveBeenCalled();
+        yield* manager.setForwardedShortcuts([
+          { command: "navigation.back", shortcut, runtimeTabId: "tab_newer" },
+        ]);
+        const ignored = vi.fn();
+        beforeInput(
+          { preventDefault: ignored } as never,
+          { ...key, key: "T", shift: true } as never,
+        );
+        expect(ignored).not.toHaveBeenCalled();
         expect(send).not.toHaveBeenCalled();
         yield* manager.setForwardedShortcuts([{ command: "view.reopenClosed", shortcut }]);
 

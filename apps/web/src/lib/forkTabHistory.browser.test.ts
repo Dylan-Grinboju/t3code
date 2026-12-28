@@ -7,7 +7,8 @@ import { subscribePreviewAction } from "../components/preview/previewActionBus";
 import { applyPreviewServerSnapshot, updatePreviewServerSnapshot } from "../previewStateStore";
 import { useRightPanelStore } from "../rightPanelStore";
 import type { AppRouter } from "../router";
-import { shownTab, panelTabView, startTabHistory } from "./forkTabHistory";
+import { type ThreadPopout, useThreadPopoutStore } from "../threadPopoutStore";
+import { shownTab, panelTabView, startTabHistory, stepPreviewHistory } from "./forkTabHistory";
 
 const host = scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("main"));
 const hostKey = scopedThreadKey(host);
@@ -34,6 +35,30 @@ function setup() {
 }
 
 describe("startTabHistory", () => {
+  it("leaves detached tabs out of main-window history in both directions", async () => {
+    using scenario = setup();
+    const { history } = scenario;
+    const store = useRightPanelStore.getState();
+    store.open(host, "diff");
+    await settle();
+    const panelEntry = history.location.state.__TSR_index;
+    const popout = { key: hostKey, threadRef: host } as ThreadPopout;
+    using _restore = { [Symbol.dispose]: () => useThreadPopoutStore.setState({ popouts: [] }) };
+    useThreadPopoutStore.setState({ popouts: [popout] });
+    store.openBrowser(host, "detached");
+    await settle();
+    expect(history.location.state.__TSR_index).toBe(panelEntry);
+    history.back();
+    expect(history.location.pathname).toBe("/elsewhere");
+    expect(shown()).toBe("browser:detached");
+    useThreadPopoutStore.setState({ popouts: [] });
+    history.forward();
+    store.open(host, "diff");
+    await settle();
+    history.back();
+    expect(shown()).toBe("browser:detached");
+  });
+
   it("steps Back and Forward through tab switches, skipping closed tabs", async () => {
     using scenario = setup();
     const { history } = scenario;
@@ -61,6 +86,14 @@ describe("startTabHistory", () => {
     history.forward();
     expect(shown()).toBe("diff");
     history.back();
+    history.back();
+    expect(history.location.pathname).toBe("/elsewhere");
+
+    localStorage.setItem("t3code:fork-tab-history", "false");
+    window.dispatchEvent(new StorageEvent("storage", { key: "t3code:fork-tab-history" }));
+    history.forward();
+    history.forward();
+    expect(shown()).toBeNull();
     history.back();
     expect(history.location.pathname).toBe("/elsewhere");
   });
@@ -106,9 +139,19 @@ describe("startTabHistory", () => {
     history.forward();
     show(2);
     show(3);
+    const browserId = history.location.state.forkBrowserPage!;
+    expect(stepPreviewHistory(window, "different-tab", true)).toBe(false);
+    expect(stepPreviewHistory(window, browserId, true)).toBe(true);
+    expect(index).toBe(2);
+    expect(stepPreviewHistory(window, browserId, false)).toBe(true);
+    expect(index).toBe(3);
     press(3);
     expect([shown(), index]).toEqual(["browser:docs", 2]);
     history.back();
+    expect([shown(), index]).toEqual(["browser:docs", 1]);
+    expect(stepPreviewHistory(window, browserId, true)).toBe(true);
+    expect([shown(), index]).toEqual(["browser:docs", 0]);
+    expect(stepPreviewHistory(window, browserId, false)).toBe(true);
     expect([shown(), index]).toEqual(["browser:docs", 1]);
     history.back();
     expect([shown(), index]).toEqual([null, 1]);
@@ -118,5 +161,12 @@ describe("startTabHistory", () => {
     expect([shown(), index]).toEqual(["browser:docs", 2]);
     history.forward();
     expect([shown(), index]).toEqual(["browser:docs", 3]);
+    store.open(host, "diff");
+    await settle();
+    store.openBrowser(host, "docs");
+    await settle();
+    const reopened = history.location.state.__TSR_index;
+    expect(stepPreviewHistory(window, browserId, true)).toBe(true);
+    expect([history.location.state.__TSR_index, index]).toEqual([reopened, 2]);
   });
 });

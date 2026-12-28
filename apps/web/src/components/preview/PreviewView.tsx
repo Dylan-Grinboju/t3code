@@ -79,6 +79,7 @@ import { randomUUID } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { PreviewAnnotationSpeech } from "./PreviewAnnotationSpeech";
 import { previewBridge } from "./previewBridge";
+import { stepPreviewHistory } from "../../lib/forkTabHistory";
 import { subscribePreviewAction } from "./previewActionBus";
 import { isHiddenFromPanel } from "./agentOpenedPreviews";
 import { closePreviewSession } from "./closePreviewSession";
@@ -1068,8 +1069,12 @@ export function PreviewView({
         refreshDisabled={refreshDisabled || serverInputDisabled}
         inputDisabled={serverInputDisabled}
         urlInputRef={urlInputRef}
-        onBack={handleBack}
-        onForward={handleForward}
+        onBack={() => {
+          if (!stepPreviewHistory(view, runtimeTabId, true)) handleBack();
+        }}
+        onForward={() => {
+          if (!stepPreviewHistory(view, runtimeTabId, false)) handleForward();
+        }}
         onRefresh={handleRefresh}
         onStopLoading={handleStopLoading}
         onSubmit={(next) => void handleSubmitUrl(next)}

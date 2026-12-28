@@ -71,6 +71,8 @@ describe("floating chat geometry", () => {
       collapse: false,
     });
     expect(resizeFloatingChat(start, area, "left", 250).collapse).toBe(true);
-    expect(resizeFloatingChat(start, area, "right", 3000).placement.width).toBe(960);
+    expect(resizeFloatingChat(DEFAULT_FLOATING_CHAT, area, "left", -3000).placement.width).toBe(
+      960,
+    );
   });
 });

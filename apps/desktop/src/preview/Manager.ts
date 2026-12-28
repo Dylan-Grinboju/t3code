@@ -1594,6 +1594,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     const humanInput = (_event: unknown, rawSignal?: unknown): void => {
       runFork(handleHumanInput(rawSignal));
     };
+    const appliesToGuest = (entry: PreviewForwardedShortcut) =>
+      entry.runtimeTabId === undefined || entry.runtimeTabId === tabId;
     // Chromium navigates the outermost WebContents (the host app) on thumb buttons, even from guest iframes.
     const beforeMouse = (event: Electron.Event, mouse: Electron.MouseInputEvent): void => {
       // Electron reports thumb buttons as "back" and "forward", which its typings omit.
@@ -1617,7 +1619,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       if (
         host &&
         !host.isDestroyed() &&
-        forwardedShortcuts.some((entry) => entry.command === command)
+        forwardedShortcuts.some((entry) => entry.command === command && appliesToGuest(entry))
       ) {
         host.send(MENU_ACTION_CHANNEL, command);
         return;
@@ -1662,14 +1664,16 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         keys.altKey &&
         /^(?:[^a-zA-Z0-9]|Dead)$/u.test(keys.key)
       ) &&
-      forwardedShortcuts.find(({ shortcut }) =>
-        matchesKeybindingShortcut(
-          keys,
-          shortcut,
-          hostPlatform === "darwin" ? "MacIntel" : hostPlatform,
-          undefined,
-          allowDottedIFallback,
-        ),
+      forwardedShortcuts.find(
+        (entry) =>
+          appliesToGuest(entry) &&
+          matchesKeybindingShortcut(
+            keys,
+            entry.shortcut,
+            hostPlatform === "darwin" ? "MacIntel" : hostPlatform,
+            undefined,
+            allowDottedIFallback,
+          ),
       );
     const findForwardedShortcut = (keys: Parameters<typeof matchesKeybindingShortcut>[0]) =>
       matchForwardedShortcut(keys, false) ??

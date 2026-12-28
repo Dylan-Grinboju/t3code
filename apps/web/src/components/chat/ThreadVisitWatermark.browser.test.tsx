@@ -68,6 +68,12 @@ it("does not mark a run that finishes in a background window as seen", async () 
 
   await using _screen = await render(
     <AppAtomRegistryProvider>
+      <ThreadVisitWatermark threadRef={threadC} visible={false} />
+    </AppAtomRegistryProvider>,
+  );
+  expect(visitedThreadIds()).toEqual([]);
+  await _screen.rerender(
+    <AppAtomRegistryProvider>
       <ThreadVisitWatermark threadRef={threadC} />
     </AppAtomRegistryProvider>,
   );

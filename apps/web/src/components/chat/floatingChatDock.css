@@ -17,6 +17,12 @@
   );
 }
 
+/* A thread tab hides the entire dock. Timeline descendants can override inherited visibility. */
+[data-floating-chat-dock][inert][data-floating-chat-minimized="false"] {
+  opacity: 0;
+  transition: none;
+}
+
 [data-floating-chat-dock][data-floating-chat-minimized="true"] {
   opacity: 0;
   scale: 0.12;
@@ -48,6 +54,7 @@
   height: var(--floating-chat-content-height);
 }
 
+[data-floating-chat-dock][data-floating-chat-expanded="false"] [data-thread-find-bar],
 [data-floating-chat-dock][data-floating-chat-expanded="false"] [data-floating-chat-conversation] {
   visibility: hidden;
 }

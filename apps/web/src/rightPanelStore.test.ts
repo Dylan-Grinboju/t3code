@@ -15,6 +15,7 @@ import {
   withPullRequestUrlHost,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
+  selectSelectedRightPanelSurface,
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   showPanelOnPage,
@@ -439,8 +440,13 @@ describe("rightPanelStore", () => {
     store.setChatTabActive(refA, true);
     store.closeSurface(refA, "diff");
     expect(chatTab()).toBe(true);
+    const { byThreadKey } = useRightPanelStore.getState();
+    expect(selectActiveRightPanel(byThreadKey, refA)).toBeNull();
+    expect(selectActiveRightPanelSurface(byThreadKey, refA)).toBeNull();
+    expect(selectSelectedRightPanelSurface(byThreadKey, refA)?.id).toBe("file:src/a.ts");
     store.activateSurface(refA, "file:src/a.ts");
     expect(chatTab()).toBeUndefined();
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("file");
 
     store.setChatTabActive(refA, true);
     store.openFile(refA, "src/a.ts", 4);
@@ -448,6 +454,7 @@ describe("rightPanelStore", () => {
 
     store.setChatTabActive(refA, true);
     store.setMaximized(refA, false);
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("file");
     store.setMaximized(refA, true);
     expect(chatTab()).toBeUndefined();
   });

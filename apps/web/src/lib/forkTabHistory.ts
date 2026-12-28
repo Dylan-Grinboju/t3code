@@ -19,6 +19,7 @@ import {
 import { type ThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import type { AppRouter } from "../router";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { isThreadPoppedOut, useThreadPopoutStore } from "../threadPopoutStore";
 import { resolveThreadRouteRef } from "../threadRoutes";
 
 /**
@@ -47,6 +48,13 @@ declare module "@tanstack/react-router" {
 
 const TAB_HISTORY_KEY = "t3code:fork-tab-history";
 const THREAD_ROUTE_ID = "/_chat/$environmentId/$threadId";
+
+const toolbarHistory = new WeakMap<Window, (id: string, back: boolean) => boolean>();
+
+/** A browser toolbar may step through its own pages, but never another tab or thread. */
+export function stepPreviewHistory(view: Window, runtimeId: string | null, back: boolean) {
+  return runtimeId !== null && (toolbarHistory.get(view)?.(runtimeId, back) ?? false);
+}
 
 export function useTabHistory() {
   return useLocalStorage(TAB_HISTORY_KEY, false, Schema.Boolean);
@@ -81,18 +89,17 @@ function restorePanelTabView(
   view: PanelTabView,
 ): ThreadRightPanelState | null {
   if (current === undefined || shownTab(panelTabView(current)) === shownTab(view)) return null;
-  if (
-    view.activeSurfaceId !== null &&
-    !current.surfaces.some((surface) => surface.id === view.activeSurfaceId)
-  ) {
-    return null;
-  }
+  const selected = current.surfaces.find((surface) => surface.id === view.activeSurfaceId);
+  if (!selected && shownTab(view) !== null) return null;
   const { maximized: _maximized, chatTabActive: _chatTabActive, ...rest } = current;
   return {
     ...rest,
     isOpen: view.isOpen,
-    // Back to the chat keeps the panel's tab for when it reopens.
-    activeSurfaceId: view.activeSurfaceId ?? current.activeSurfaceId,
+    // The launcher has no selection. A hidden panel can keep its current tab if the old one closed.
+    activeSurfaceId:
+      view.isOpen && !view.chatTabActive
+        ? view.activeSurfaceId
+        : (selected?.id ?? current.activeSurfaceId),
     ...(view.maximized ? { maximized: true as const } : {}),
     ...(view.maximized && view.chatTabActive ? { chatTabActive: true as const } : {}),
   };
@@ -101,7 +108,7 @@ function restorePanelTabView(
 function routeThreadKey(router: AppRouter): string | null {
   const match = router.state.matches.find((entry) => entry.routeId === THREAD_ROUTE_ID);
   const ref = match === undefined ? null : resolveThreadRouteRef(match.params);
-  return ref === null ? null : scopedThreadKey(ref);
+  return ref === null || isThreadPoppedOut(ref) ? null : scopedThreadKey(ref);
 }
 
 function browserTabId(panel: ThreadRightPanelState | undefined) {
@@ -122,6 +129,7 @@ function followBrowser(router: AppRouter, ref: ScopedThreadRef, tabId: string) {
   let url: string | undefined;
   let epoch = appAtomRegistry.get(atom).serverEpoch;
   let replaying: "back" | "forward" | null = null;
+  let untrackedBackSteps = 0;
   const stop = appAtomRegistry.subscribe(
     atom,
     (state) => {
@@ -130,6 +138,7 @@ function followBrowser(router: AppRouter, ref: ScopedThreadRef, tabId: string) {
         url = undefined;
         epoch = state.serverEpoch;
         replaying = null;
+        untrackedBackSteps = 0;
       }
       if (!page || page.navStatus._tag === "Idle" || page.navStatus._tag === "Loading") return;
       const before = url;
@@ -140,6 +149,7 @@ function followBrowser(router: AppRouter, ref: ScopedThreadRef, tabId: string) {
         replaying = null;
         if (traversed) return;
       }
+      untrackedBackSteps = 0;
       if (!page.canGoBack || routeThreadKey(router) !== threadKey) return;
       router.history.push(router.history.location.href, {
         forkBrowserPage: runtimeId(),
@@ -152,14 +162,16 @@ function followBrowser(router: AppRouter, ref: ScopedThreadRef, tabId: string) {
     tabId,
     runtimeId,
     stop,
-    traverse(id: string, back: boolean) {
+    traverse(id: string, back: boolean, fromToolbar = false) {
       if (id !== runtimeId()) return false;
       const page = browserPage(appAtomRegistry.get(atom), tabId);
       if (!(back ? page?.canGoBack : page?.canGoForward)) return false;
+      if (fromToolbar) untrackedBackSteps = Math.max(0, untrackedBackSteps + (back ? 1 : -1));
       replaying = back ? "back" : "forward";
       dispatchPreviewAction(replaying);
       return true;
     },
+    hasUntrackedSteps: () => untrackedBackSteps > 0,
   };
 }
 
@@ -177,6 +189,9 @@ export function startTabHistory(router: AppRouter) {
   const syncRoute = () => syncBrowser(enabled ? routeThreadKey(router) : null);
   syncRoute();
   const stopRoute = router.subscribe("onResolved", syncRoute);
+  const stopPopouts = useThreadPopoutStore.subscribe((state, previous) => {
+    if (state.popouts !== previous.popouts) syncRoute();
+  });
   const stopSetting = subscribeLocalStorageKey(TAB_HISTORY_KEY, () => {
     enabled = readLocalStorageValue(TAB_HISTORY_KEY, false, Schema.Boolean);
     syncRoute();
@@ -245,30 +260,50 @@ export function startTabHistory(router: AppRouter) {
     );
   }
 
+  // Browser history only exposes the current entry. Remember page steps as we back over them.
+  const forwardPages = new Map<number, string>();
+  toolbarHistory.set(window, (id, back) => {
+    if (browser?.runtimeId() !== id) return false;
+    const state = router.history.location.state;
+    if (
+      browser.hasUntrackedSteps() ||
+      (back ? state.forkBrowserPage : forwardPages.get(state.__TSR_index)) !== id
+    ) {
+      // Pages from before this tab was selected belong only to the embedded browser.
+      return browser.traverse(id, back, true);
+    }
+    if (back) router.history.back();
+    else router.history.forward();
+    return true;
+  });
   let lastState = router.history.location.state;
   const stopHistory = router.history.subscribe(({ location, action }) => {
     const departed = lastState;
     lastState = location.state;
     const delta = traversalDelta;
     traversalDelta = null;
-    if (!enabled) return;
+    if (action.type === "PUSH") forwardPages.clear();
+    if (departed === location.state) return;
     const back = action.type === "BACK" || (action.type === "GO" && delta === -1);
     if (!back && action.type !== "FORWARD" && !(action.type === "GO" && delta === 1)) return;
     const entry = back ? departed : location.state;
-    if (entry.forkBrowserPage) {
-      if (!browser?.traverse(entry.forkBrowserPage, back)) {
-        if (back) router.history.back();
-        else router.history.forward();
-      }
-      return;
+    if (back && entry.forkBrowserPage) {
+      forwardPages.set(location.state.__TSR_index, entry.forkBrowserPage);
+    } else if (!back) {
+      forwardPages.delete(departed.__TSR_index);
     }
+    if (enabled && entry.forkBrowserPage && browser?.traverse(entry.forkBrowserPage, back)) return;
     const step = entry.forkPanelTab;
-    if (step === undefined) return;
-    const restored = restorePanelTabView(
-      useRightPanelStore.getState().byThreadKey[step.threadKey],
-      back ? step.before : step.after,
-    );
-    if (restored === null) {
+    if (!step && !entry.forkBrowserPage) return;
+    // Turning history off leaves same-URL steps in the stack. Skip them like closed tabs.
+    const restored =
+      enabled && step && step.threadKey === routeThreadKey(router)
+        ? restorePanelTabView(
+            useRightPanelStore.getState().byThreadKey[step.threadKey],
+            back ? step.before : step.after,
+          )
+        : null;
+    if (!step || restored === null) {
       if (back) router.history.back();
       else router.history.forward();
       return;
@@ -288,7 +323,9 @@ export function startTabHistory(router: AppRouter) {
   return () => {
     enabled = false;
     listeners.abort();
+    toolbarHistory.delete(window);
     stopRoute();
+    stopPopouts();
     stopSetting();
     stopPanel();
     stopHistory();

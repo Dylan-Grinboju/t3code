@@ -13,7 +13,7 @@ import {
 import { create, useStore } from "zustand";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { ThemeAppearance } from "~/themePalette";
-import { rightPanelHostRef } from "../../rightPanelStore";
+import { rightPanelHostRef, useRightPanelStore } from "../../rightPanelStore";
 import { threadPopoutWindow } from "../../threadPopoutStore";
 import type { ThreadFindPositionReader, ThreadFindStart } from "./threadFind";
 
@@ -109,6 +109,15 @@ function readThreadFindPosition(threadKey: string, query: string): ThreadFindSta
  * it opens on the thread.
  */
 function announceOpening(previous: ThreadFindState, threadKey: string): void {
+  // The folded floating chat clips the search field and results above the composer.
+  const panels = useRightPanelStore.getState();
+  const panel = panels.byThreadKey[threadKey];
+  if (panel?.isOpen && panel.maximized && !panel.chatTabActive) {
+    const ref = parseScopedThreadKey(threadKey);
+    if (ref && scopedThreadKey(rightPanelHostRef(ref)) === threadKey) {
+      panels.setChatTabActive(ref, true);
+    }
+  }
   if (previous.threadKey !== threadKey) timelineFor(threadKey)?.navigate();
 }
 

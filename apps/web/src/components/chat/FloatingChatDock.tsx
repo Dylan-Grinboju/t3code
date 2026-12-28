@@ -22,8 +22,10 @@ import {
   FLOATING_CHAT_MAX_WIDTH,
   FLOATING_CHAT_MIN_WIDTH,
   dockFloatingChat,
+  floatingChatAnchor,
   floatingChatBounds,
   floatingChatPosition,
+  floatingChatResizeLimit,
   resizeFloatingChat,
   type FloatingChatPlacement,
 } from "./floatingChatGeometry";
@@ -88,6 +90,7 @@ export function FloatingChatDock({
 }) {
   const gt = useGT();
   const floating = presentation === "collapsed" || presentation === "expanded";
+  const hidden = minimized || props.inert;
   const [placement, setPlacement] = useState(() =>
     readLocalStorageValue(STORAGE_KEY, DEFAULT_FLOATING_CHAT, PlacementSchema),
   );
@@ -123,20 +126,7 @@ export function FloatingChatDock({
   const iconBounds = floatingChatBounds(area, FLOATING_CHAT_ICON_SIZE, FLOATING_CHAT_ICON_SIZE);
   const iconPlacement = restorePlacement ?? placement;
   const iconPosition = floatingChatPosition(iconPlacement, iconBounds);
-  const anchorX = Math.max(
-    0,
-    Math.min(
-      1,
-      iconPlacement.edge === "left" ? 0 : iconPlacement.edge === "right" ? 1 : iconPlacement.offset,
-    ),
-  );
-  const anchorY = Math.max(
-    0,
-    Math.min(
-      1,
-      iconPlacement.edge === "top" ? 0 : iconPlacement.edge === "bottom" ? 1 : iconPlacement.offset,
-    ),
-  );
+  const { x: anchorX, y: anchorY } = floatingChatAnchor(iconPlacement);
   const transformOrigin = `${anchorX * 100}% ${anchorY * 100}%`;
 
   const commit = (next: FloatingChatPlacement) => {
@@ -233,9 +223,10 @@ export function FloatingChatDock({
         const horizontal = placement.edge === "top" || placement.edge === "bottom";
         const travel = horizontal ? bounds.travelX : bounds.travelY;
         const delta = horizontal ? direction[0] : direction[1];
+        if (!travel || !delta) return;
         commit({
           ...placement,
-          offset: Math.max(0, Math.min(1, placement.offset + delta / Math.max(1, travel))),
+          offset: Math.max(0, Math.min(1, placement.offset + delta / travel)),
         });
       }
     },
@@ -245,7 +236,8 @@ export function FloatingChatDock({
     <DragContext value={dragHandlers}>
       <div
         {...props}
-        inert={minimized || props.inert}
+        inert={hidden}
+        data-chat-column-maximized-away={floating && hidden ? "true" : undefined}
         ref={(node) => {
           if (!node || !floating || !node.parentElement) return;
           const parent = node.parentElement;
@@ -316,10 +308,7 @@ export function FloatingChatDock({
                 aria-label={gt`Resize floating chat`}
                 aria-orientation="vertical"
                 aria-valuemin={Math.min(FLOATING_CHAT_MIN_WIDTH, bounds.width)}
-                aria-valuemax={Math.min(
-                  FLOATING_CHAT_MAX_WIDTH,
-                  area.width - FLOATING_CHAT_MARGIN * 2,
-                )}
+                aria-valuemax={Math.round(floatingChatResizeLimit(bounds, position.left, side))}
                 aria-valuenow={Math.round(bounds.width)}
                 tabIndex={0}
                 className={cn(
