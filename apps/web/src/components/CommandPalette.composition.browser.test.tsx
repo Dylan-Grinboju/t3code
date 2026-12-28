@@ -91,7 +91,9 @@ vi.mock("../hooks/useHandleNewThread", () => ({
   useHandleNewThread: () => ({
     activeDraftThread: null,
     activeThread: null,
-    defaultProjectRef: null,
+    defaultProjectRef: scopes.projects[0]
+      ? scopeProjectRef(scopes.projects[0].environmentId, scopes.projects[0].id)
+      : null,
     handleNewThread: scopes.openDraft,
   }),
   useNewThreadHandler: () => async () => undefined,

@@ -48,6 +48,7 @@ import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
+import { SidebarHeaderOnBackdrop } from "./SidebarThreadHeader";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarForkReleaseNotice } from "./SidebarForkReleaseNotice";
 import { SidebarUsageBars } from "./SidebarUsageBars";
@@ -93,7 +94,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         />
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex h-7 shrink-0 items-center gap-1">
           <SidebarBrand onBackdrop={backdropVariant !== null} />
           {isElectron ? (
             <div className="hidden items-center md:flex">
@@ -101,7 +102,9 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
               <HistoryNavigationButton direction="forward" onBackdrop={backdropVariant !== null} />
             </div>
           ) : null}
-          {actions}
+          <SidebarHeaderOnBackdrop value={backdropVariant !== null}>
+            {actions}
+          </SidebarHeaderOnBackdrop>
         </div>
         {pillLabel ? (
           <div className="ml-1 flex h-7 items-center">
@@ -309,7 +312,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 
   return (
     // Keep room for undo and updates at the minimum sidebar width.
-    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
+    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6 @max-[17rem]:has-[[data-sidebar-usage]]:[&_[data-size=icon]]:max-w-6">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -350,18 +353,18 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
-          <SidebarUsageBars
-            onOpen={handleUsageBarsClick}
-            fallback={
-              !hiddenEntries.includes("usage") ? (
+          {!hiddenEntries.includes("usage") ? (
+            <SidebarUsageBars
+              onOpen={handleUsageBarsClick}
+              fallback={
                 <SidebarUtilityItem
                   icon={<ChartNoAxesColumnIcon />}
                   label={gt`Usage`}
                   onClick={handleUsageClick}
                 />
-              ) : null
-            }
-          />
+              }
+            />
+          ) : null}
           <SidebarUtilityItem
             icon={
               <>

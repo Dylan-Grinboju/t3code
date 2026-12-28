@@ -1,4 +1,4 @@
-import { useGT } from "gt-react";
+import { useGT, useLocale } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
@@ -22,6 +22,7 @@ export function BotSyncButton({
   compact: boolean;
 }) {
   const gt = useGT();
+  const locale = useLocale();
   const configured = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) =>
@@ -69,21 +70,21 @@ export function BotSyncButton({
 
   const running = state?.status === "running";
   const label = starting
-    ? "Starting…"
+    ? gt`Starting…`
     : running
-      ? "Syncing…"
+      ? gt`Syncing…`
       : state?.status === "failed"
-        ? "Sync failed · Retry"
+        ? gt`Sync failed · Retry`
         : state?.status === "succeeded"
-          ? "Synced · Sync again"
-          : "Sync now";
+          ? gt`Synced · Sync again`
+          : gt`Sync now`;
+  const lastSync =
+    state?.status === "succeeded"
+      ? gt`Last synced ${{ time: new Date(state.changedAt).toLocaleString(locale) }}`
+      : null;
   return (
     <Button
-      title={
-        state?.status === "succeeded"
-          ? "Last synced " + new Date(state.changedAt).toLocaleString()
-          : undefined
-      }
+      title={lastSync ? `${label} · ${lastSync}` : label}
       variant="ghost-muted"
       aria-label={label}
       size={compact ? "icon-xs" : "micro"}

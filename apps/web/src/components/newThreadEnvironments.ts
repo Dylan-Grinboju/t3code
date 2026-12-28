@@ -21,7 +21,7 @@ export function useNewThreadHiddenEnvironments() {
         ? [...current.filter((id) => id !== environmentId), environmentId]
         : current.filter((id) => id !== environmentId),
     );
-  return { hidden, setHidden };
+  return { hidden, setHidden, reset: () => setHiddenIds(NO_HIDDEN_ENVIRONMENTS) };
 }
 
 export interface NewThreadEnvironmentScope {
@@ -38,26 +38,6 @@ export function isNewThreadEnvironmentShown(
 ): boolean {
   if (scope.viewing !== null) return environmentId === scope.viewing;
   return scope.searching || !scope.hidden.has(environmentId);
-}
-
-interface ScopedEntry<P extends { readonly environmentId: EnvironmentId }> {
-  readonly group: { readonly memberProjects: readonly P[] };
-  readonly targetProject: P;
-}
-
-/** Drops projects with no copy on a shown machine and retargets the rest at a shown copy. */
-export function scopeNewThreadPickerEntries<
-  P extends { readonly environmentId: EnvironmentId },
-  E extends ScopedEntry<P>,
->(entries: readonly E[], scope: NewThreadEnvironmentScope): readonly E[] {
-  if (scope.viewing === null && (scope.searching || scope.hidden.size === 0)) return entries;
-  return entries.flatMap((entry) => {
-    if (isNewThreadEnvironmentShown(entry.targetProject.environmentId, scope)) return [entry];
-    const targetProject = entry.group.memberProjects.find((member) =>
-      isNewThreadEnvironmentShown(member.environmentId, scope),
-    );
-    return targetProject ? [{ ...entry, targetProject }] : [];
-  });
 }
 
 /** Ctrl+Tab steps from all machines through each one and back to all. */

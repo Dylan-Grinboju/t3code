@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useHideSidebarToolbar } from "../../lib/forkSidebarToolbar";
 import { useUsageBarsMeasure } from "../sidebar/SidebarUsageBars";
 import { useSidebar } from "../ui/sidebar";
@@ -8,15 +8,23 @@ import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const SIDEBAR_MODE_LABELS = {
-  expanded: "Open",
-  strip: "Status strip",
-  closed: "Closed",
+  expanded: msg("Open (default)"),
+  strip: msg("Status strip"),
+  closed: msg({ context: "sidebar display mode" })`Closed`,
 } as const;
 
 export function SidebarDisplaySettings() {
   const gt = useGT();
+  const messages = useMessages();
   const setting = useSearchableSetting();
-  const { displayMode, setDisplayMode, hoverEnabled, setHoverEnabled } = useSidebar();
+  const {
+    displayMode,
+    collapsedMode,
+    setDisplayMode,
+    resetDisplayMode,
+    hoverEnabled,
+    setHoverEnabled,
+  } = useSidebar();
   const [usageBarsMeasure, setUsageBarsMeasure] = useUsageBarsMeasure();
   const [hideToolbar, setHideToolbar] = useHideSidebarToolbar();
   const toolbarSetting = setting("hide-sidebar-toolbar");
@@ -27,15 +35,15 @@ export function SidebarDisplaySettings() {
         {...setting("sidebar-display-mode")}
         description={gt`Choose what the thread sidebar shows when it is not open: nothing, or a strip of thread status icons.`}
         resetAction={
-          displayMode !== "expanded" ? (
+          displayMode !== "expanded" || collapsedMode === "strip" ? (
             <SettingResetButton
               ariaLabel={gt`Reset sidebar to default`}
-              onClick={() => setDisplayMode("expanded")}
+              onClick={resetDisplayMode}
             />
           ) : null
         }
         control={
-          <div className="w-full sm:w-40">
+          <div className="w-full @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:max-w-60">
             <Select
               value={displayMode}
               onValueChange={(mode) => {
@@ -44,18 +52,16 @@ export function SidebarDisplaySettings() {
               }}
             >
               <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Sidebar`}>
-                <SelectValue>{SIDEBAR_MODE_LABELS[displayMode]}</SelectValue>
+                <SelectValue>
+                  <span className="block whitespace-normal">
+                    {messages(SIDEBAR_MODE_LABELS[displayMode])}
+                  </span>
+                </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="expanded">
-                  <T>Open (default)</T>
-                </SelectItem>
-                <SelectItem value="strip">
-                  <T>Status strip</T>
-                </SelectItem>
-                <SelectItem value="closed">
-                  <T>Closed</T>
-                </SelectItem>
+                <SelectItem value="expanded">{messages(SIDEBAR_MODE_LABELS.expanded)}</SelectItem>
+                <SelectItem value="strip">{messages(SIDEBAR_MODE_LABELS.strip)}</SelectItem>
+                <SelectItem value="closed">{messages(SIDEBAR_MODE_LABELS.closed)}</SelectItem>
               </SelectPopup>
             </Select>
           </div>
@@ -111,7 +117,7 @@ export function SidebarDisplaySettings() {
           ) : null
         }
         control={
-          <div className="w-full sm:w-40">
+          <div className="w-full @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:max-w-60">
             <Select
               value={usageBarsMeasure}
               onValueChange={(measure) => {

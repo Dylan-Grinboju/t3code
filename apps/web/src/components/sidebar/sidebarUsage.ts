@@ -7,7 +7,7 @@ import {
   elapsedShare,
   type LimitPool,
   type LimitPoolWindow,
-  paceRemainingPercent,
+  windowLimitsModel,
 } from "@t3tools/shared/usageLimits";
 
 const SIDEBAR_USAGE_WINDOWS = [
@@ -35,6 +35,7 @@ export interface SidebarUsageRow {
   readonly remainingPercent: number;
   /** Where even spending would put the bar, as a share of the window left. */
   readonly evenPacePercent: number | null;
+  readonly pace: LimitPoolWindow["pace"];
   readonly resetsAt: number | null;
   readonly projection: UsageProjection | null;
 }
@@ -46,7 +47,12 @@ export function projectUsage(
 ): UsageProjection | null {
   const elapsed = elapsedShare(window, now);
   const resetsAt = window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt);
-  if (elapsed === null || elapsed < MIN_ELAPSED_FOR_PROJECTION || !Number.isFinite(resetsAt)) {
+  if (
+    elapsed === null ||
+    elapsed < MIN_ELAPSED_FOR_PROJECTION ||
+    !Number.isFinite(resetsAt) ||
+    resetsAt <= now
+  ) {
     return null;
   }
   const used = Math.max(0, Math.min(100, usedPercent));
@@ -71,15 +77,25 @@ function rowOf(
   label: string,
   now: number,
 ): SidebarUsageRow {
-  // A pooled window shares one clock; any member's window carries it.
-  const timing = pool.members[0]?.window;
+  // A pooled bar can have several reset clocks, so only forecast a common reset.
+  const first = pool.members[0]?.window;
+  const timing =
+    first &&
+    pool.members.every(
+      ({ window }) =>
+        window.resetsAt === first.resetsAt &&
+        window.windowDurationMins === first.windowDurationMins,
+    )
+      ? first
+      : null;
   const resetsAt = timing?.resetsAt === undefined ? Number.NaN : Date.parse(timing.resetsAt);
   return {
     key,
     driver,
     label,
     remainingPercent: pool.remainingPercent,
-    evenPacePercent: timing ? paceRemainingPercent(timing, now) : null,
+    evenPacePercent: pool.paceRemainingPercent,
+    pace: pool.pace,
     resetsAt: Number.isFinite(resetsAt) ? resetsAt : null,
     projection: timing ? projectUsage(timing, pool.usedPercent, now) : null,
   };
@@ -92,7 +108,13 @@ export function sidebarUsageRows(
 ): readonly SidebarUsageRow[] {
   return SIDEBAR_USAGE_WINDOWS.flatMap(({ driver, kind, label }) => {
     const pool = pools.find((candidate) => candidate.driver === driver);
-    const window = pool && displayLimitWindows(pool).find((candidate) => candidate.kind === kind);
+    const window =
+      pool &&
+      displayLimitWindows(pool).find(
+        (candidate) =>
+          candidate.kind === kind &&
+          (driver !== "claudeAgent" || windowLimitsModel(candidate, null)),
+      );
     return window ? [rowOf(window, `${driver}:${kind}`, driver, label, now)] : [];
   });
 }

@@ -1,7 +1,8 @@
 import { msg, useGT, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { Link } from "@tanstack/react-router";
 import {
   CircleAlertIcon,
@@ -11,10 +12,16 @@ import {
   ClockIcon,
 } from "lucide-react";
 
+import { useClientSettings } from "../../hooks/useSettings";
+import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { cn } from "../../lib/utils";
+import { workspaceAreaProps } from "../../lib/workspaceFocus";
+import { resolveSidebarProjectScope } from "../../sidebarProjectGrouping";
+import { useDelegatedUnderParent, useQuietThreadShells } from "../../state/entities";
 import { liveShellEnvironmentIdsAtom } from "../../state/shell";
-import { environmentThreadShells } from "../../state/threads";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { useUiStateStore } from "../../uiStateStore";
+import { visibleBots } from "../bots/botPresentation";
 import {
   resolveThreadListStatus,
   type ThreadListStatus,
@@ -53,58 +60,69 @@ const STATUS_INDICATORS = {
 function StatusStripThreads() {
   const gt = useGT();
   const messages = useMessages();
-  const threads = useAtomValue(environmentThreadShells.quietThreadShellsAtom);
+  const excluded = new Set(useUiStateStore((state) => state.sidebarExcludedEnvironmentIds));
+  const groups = useSidebarProjectGroups(excluded);
+  const keys = useUiStateStore((state) => state.sidebarProjectScopeKeys);
+  const settings = useClientSettings(selectProjectGroupingSettings);
+  const { scopedProjectKeys } = resolveSidebarProjectScope({ groups, keys, settings });
+  const delegatedUnderParent = useDelegatedUnderParent();
+  const threads = useQuietThreadShells().filter((thread) => !excluded.has(thread.environmentId));
+  const listed = filterVisibleThreadListThreads(
+    threads.filter((thread) => thread.bot == null),
+    { scopedProjectKeys, delegatedUnderParent },
+  );
   const liveEnvironments = useAtomValue(liveShellEnvironmentIdsAtom);
 
-  return threads
-    .filter((thread) => thread.archivedAt === null && isListedThreadLineage(thread.lineage))
-    .map((thread) => {
-      const ref = scopeThreadRef(thread.environmentId, thread.id);
-      const status = resolveThreadListStatus(thread);
-      const indicator = !liveEnvironments.has(thread.environmentId)
-        ? STATUS_INDICATORS.offline
-        : status === "ready" && thread.latestRun === null
-          ? { label: msg("Not started"), icon: CircleDotIcon, color: "text-muted-foreground" }
-          : STATUS_INDICATORS[status];
-      const Icon = indicator.icon;
-      const label = gt`${{ title: thread.title }}: ${{ status: messages(indicator.label) }}`;
-      return (
-        <Tooltip key={scopedThreadKey(ref)}>
-          <TooltipTrigger
-            render={
-              <Link
-                to="/$environmentId/$threadId"
-                params={buildThreadRouteParams(ref)}
-                aria-label={label}
-                className="flex size-7 shrink-0 items-center justify-center rounded hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-                activeProps={{ className: "bg-accent", "aria-current": "page" }}
-              />
-            }
-          >
-            <Icon aria-hidden="true" className={cn("size-3.5", indicator.color)} />
-          </TooltipTrigger>
-          <TooltipPopup side="right">{label}</TooltipPopup>
-        </Tooltip>
-      );
-    });
+  return [...visibleBots(threads), ...listed].map((thread) => {
+    const ref = scopeThreadRef(thread.environmentId, thread.id);
+    const status = resolveThreadListStatus(thread);
+    const indicator = !liveEnvironments.has(thread.environmentId)
+      ? STATUS_INDICATORS.offline
+      : status === "ready" && thread.latestRun === null
+        ? { label: msg("Not started"), icon: CircleDotIcon, color: "text-muted-foreground" }
+        : STATUS_INDICATORS[status];
+    const Icon = indicator.icon;
+    const label = gt`${{ title: thread.title }}: ${{ status: messages(indicator.label) }}`;
+    return (
+      <Tooltip key={scopedThreadKey(ref)}>
+        <TooltipTrigger
+          render={
+            <Link
+              to="/$environmentId/$threadId"
+              params={buildThreadRouteParams(ref)}
+              aria-label={label}
+              className="flex size-7 shrink-0 items-center justify-center rounded hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+              activeProps={{
+                className: "bg-accent",
+                "aria-current": "page",
+                "data-workspace-focus-default": "",
+              }}
+            />
+          }
+        >
+          <Icon aria-hidden="true" className={cn("size-3.5", indicator.color)} />
+        </TooltipTrigger>
+        <TooltipPopup side="right">{label}</TooltipPopup>
+      </Tooltip>
+    );
+  });
 }
 
 export function SidebarStatusStrip() {
   const gt = useGT();
-  const { displayMode, isMobile, setHoverOpen } = useSidebar();
+  const { displayMode, isMobile, hoverOpen } = useSidebar();
   // Stays mounted under a hover-revealed sidebar so it does not flash while the panel slides.
   if (isMobile || displayMode !== "strip") return null;
 
   return (
     <nav
+      {...workspaceAreaProps("sidebar", 0)}
       aria-label={gt`Chat status strip`}
       data-sidebar-status-strip=""
-      onPointerEnter={(event) => {
-        if (event.pointerType === "mouse" || event.pointerType === "pen") setHoverOpen(true);
-      }}
+      inert={hoverOpen}
       className="fixed inset-y-0 left-0 z-20 flex w-(--sidebar-strip-width) flex-col border-r border-sidebar-border bg-sidebar pb-2 pt-(--workspace-topbar-height)"
     >
-      <ScrollArea>
+      <ScrollArea viewportTabIndex={-1}>
         <div className="flex flex-col items-center">
           <StatusStripThreads />
         </div>

@@ -343,7 +343,8 @@ export function ForkSettingsPanel() {
           control={
             action === null ? null : (
               <Button
-                size="sm"
+                size="sm-multiline"
+                className="max-w-full"
                 variant={action.kind === "check" ? "outline" : "default"}
                 disabled={"busy" in action && action.busy}
                 onClick={() => runForkUpdateAction(action)}
@@ -359,7 +360,8 @@ export function ForkSettingsPanel() {
           description={gt`Dylan-Grinboju/t3code on GitHub: source, issues and releases.`}
           control={
             <Button
-              size="sm"
+              size="sm-multiline"
+              className="max-w-full"
               variant="outline"
               onClick={() => void ensureLocalApi().shell.openExternal(FORK_REPOSITORY_URL)}
             >

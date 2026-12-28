@@ -1,4 +1,4 @@
-import { msg, T, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
@@ -38,13 +38,10 @@ function measured(row: SidebarUsageRow, measure: UsageBarsMeasure) {
     percent: used ? 100 - row.remainingPercent : row.remainingPercent,
     tick:
       row.evenPacePercent === null ? null : used ? 100 - row.evenPacePercent : row.evenPacePercent,
-    word: used ? "used" : "left",
   };
 }
 
 const REFRESH_INTERVAL_MS = 10 * 60_000;
-// Within this many points of even pace reads as on pace.
-const ON_PACE_POINTS = 5;
 
 /** Keeps provider limits fresh while the sidebar shows them; the shared throttle spaces the probes. */
 function useLimitsAutoRefresh() {
@@ -79,10 +76,10 @@ function useLimitsAutoRefresh() {
 function paceText(row: SidebarUsageRow, resolve: MessageResolver) {
   const delta = row.projection?.paceDelta;
   if (delta === undefined) return null;
-  if (Math.abs(delta) < ON_PACE_POINTS) return resolve(msg("On pace"));
+  if (row.pace === "on") return resolve(msg("On pace"));
   return delta > 0
-    ? resolve(msg`${{ percent: delta }}% faster than the window`)
-    : resolve(msg`${{ percent: -delta }}% slower than the window`);
+    ? resolve(msg`${{ points: delta }} percentage points ahead of pace`)
+    : resolve(msg`${{ points: -delta }} percentage points behind pace`);
 }
 
 function projectionText(row: SidebarUsageRow, now: number, resolve: MessageResolver) {
@@ -112,16 +109,15 @@ function UsageBarRow({
 }) {
   const color = barColor(row.driver);
   const { percent, tick } = measured(row, measure);
-  const delta = row.projection?.paceDelta ?? null;
   return (
-    <span className="grid grid-cols-[0.75rem_minmax(0,1fr)_1.75rem] items-center gap-1.5">
+    <span className="flex h-3 items-center gap-1">
       <ProviderInstanceIcon
         driverKind={row.driver}
         displayName={row.label}
-        className="size-3"
+        className="size-3 @max-[2.5rem]/usage:hidden"
         iconClassName="size-3"
       />
-      <span className="relative h-1.5 min-w-0 rounded-full bg-muted">
+      <span className="relative h-1.5 min-w-0 flex-1 rounded-full bg-muted">
         <span
           className="absolute inset-y-0 left-0 rounded-full opacity-70"
           style={{ width: `${percent}%`, backgroundColor: color }}
@@ -135,8 +131,8 @@ function UsageBarRow({
       </span>
       <span
         className={cn(
-          "text-right text-3xs leading-none tabular-nums",
-          delta !== null && delta >= ON_PACE_POINTS ? "text-warning" : "text-muted-foreground",
+          "w-7 text-right text-3xs leading-none tabular-nums @max-[4.75rem]/usage:hidden",
+          row.pace === "ahead" ? "text-warning" : "text-muted-foreground",
         )}
       >
         {percent}%
@@ -154,6 +150,7 @@ export function SidebarUsageBars(props: {
   readonly fallback: ReactNode;
 }) {
   useLimitsAutoRefresh();
+  const gt = useGT();
   const [measure] = useUsageBarsMeasure();
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const messages = useMessages();
@@ -162,19 +159,32 @@ export function SidebarUsageBars(props: {
   const rows = sidebarUsageRows(
     collectLimitPools(collectLimitAccounts(presentations), now),
     now,
-  ).map((row) => ({ ...row, label: messages(row.label) }));
+  ).map((row) => {
+    const label = messages(row.label);
+    const { percent } = measured(row, measure);
+    const summary =
+      measure === "used"
+        ? gt`${{ label }}: ${{ used: percent }}% used`
+        : gt`${{ label }}: ${{ remaining: percent }}% left`;
+    return { ...row, label, summary };
+  });
   if (rows.length === 0) return props.fallback;
-  const label = `Usage: ${rows
-    .map((row) => `${row.label} ${measured(row, measure).percent}% ${measured(row, measure).word}`)
-    .join(", ")}`;
+  const label = gt`Usage: ${{ limits: rows.map((row) => row.summary).join(", ") }}`;
 
   return (
-    <SidebarMenuItem className="min-w-0 flex-1">
+    <SidebarMenuItem data-sidebar-usage="" className="@container/usage min-w-0 grow basis-8">
       <Tooltip>
         <TooltipTrigger
-          render={<SidebarMenuButton aria-label={label} onClick={props.onOpen} size="lg" />}
+          render={
+            <SidebarMenuButton
+              className="relative"
+              aria-label={label}
+              onClick={props.onOpen}
+              size="lg"
+            />
+          }
         >
-          <span className="flex w-full min-w-0 flex-col gap-1">
+          <span className="absolute inset-x-1 flex flex-col gap-1">
             {rows.map((row) => (
               <UsageBarRow key={row.key} row={row} measure={measure} />
             ))}
@@ -188,7 +198,7 @@ export function SidebarUsageBars(props: {
               return (
                 <div key={row.key} className="flex flex-col gap-0.5">
                   <span className="text-foreground">
-                    {row.label}: {measured(row, measure).percent}% {measured(row, measure).word}
+                    {row.summary}
                     {pace ? ` · ${pace}` : ""}
                   </span>
                   {projection ? <span className="text-muted-foreground">{projection}</span> : null}

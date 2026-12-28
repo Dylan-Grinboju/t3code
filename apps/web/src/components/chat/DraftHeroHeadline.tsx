@@ -41,7 +41,7 @@ import {
 import { useProjects } from "~/state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import {
-  scopeNewThreadPickerEntries,
+  isNewThreadEnvironmentShown,
   useNewThreadHiddenEnvironments,
 } from "../newThreadEnvironments";
 import { ProjectEnvironmentBadge } from "../ProjectEnvironmentBadge";
@@ -325,26 +325,21 @@ function DraftHeroProjectPicker({
   const { canPinProjectGroup, toggleProjectGroupPin } = useProjectPin();
 
   const { hidden: hiddenEnvironments } = useNewThreadHiddenEnvironments();
-  const allPickerEntries = hasPopupContent
+  const scope = {
+    viewing: null,
+    hidden: hiddenEnvironments,
+    searching: pickerQuery.trim().length > 0,
+  };
+  const includeEnvironment = (id: EnvironmentId) => isNewThreadEnvironmentShown(id, scope);
+  const projectPickerEntries = hasPopupContent
     ? buildSidebarProjectPickerEntries({
         groups: pickableGroups,
         preferredProjectRef: activeProjectRef,
+        // The draft's own project stays listed even on a hidden machine.
+        includeEnvironment: (id, group) =>
+          group.projectKey === activeProjectKey || includeEnvironment(id),
       })
     : [];
-  const shownEntryByKey = new Map(
-    scopeNewThreadPickerEntries(allPickerEntries, {
-      viewing: null,
-      hidden: hiddenEnvironments,
-      searching: pickerQuery.trim().length > 0,
-    }).map((entry) => [entry.group.projectKey, entry] as const),
-  );
-  // The draft's own project stays listed even on a hidden machine.
-  const projectPickerEntries = allPickerEntries.flatMap((entry) => {
-    const shown =
-      shownEntryByKey.get(entry.group.projectKey) ??
-      (entry.group.projectKey === activeProjectKey ? entry : null);
-    return shown ? [shown] : [];
-  });
   const projectEntryByKey: ReadonlyMap<string, SidebarProjectPickerEntry> = hasPopupContent
     ? new Map(projectPickerEntries.map((entry) => [entry.group.projectKey, entry] as const))
     : EMPTY_PICKER_ENTRY_MAP;
@@ -401,7 +396,7 @@ function DraftHeroProjectPicker({
     if (!entry || key === activeProjectKey) {
       return;
     }
-    onSelectProject(readNewThreadProject(entry.targetProject));
+    onSelectProject(readNewThreadProject(entry.targetProject, includeEnvironment));
   };
 
   const listExtraData = {

@@ -26,6 +26,7 @@ import {
   getLocalStorageItem,
   readLocalStorageValue,
   setLocalStorageItem,
+  subscribeLocalStorageKey,
   writeLocalStorageValue,
 } from "~/hooks/useLocalStorage";
 import { resolveSidebarState, type ResponsiveSidebarState } from "./sidebarState";
@@ -41,12 +42,16 @@ const SIDEBAR_COLLAPSE_DRAG_RATIO = 0.75;
 type SidebarDisplayMode = "expanded" | "strip" | "closed";
 
 const SIDEBAR_DISPLAY_MODE_KEY = "t3code:sidebar-display-mode";
+const SIDEBAR_COLLAPSED_MODE_KEY = "t3code:sidebar-collapsed-mode";
+const collapsedModeSchema = Schema.Literals(["strip", "closed"]);
 const SIDEBAR_HOVER_KEY = "t3code:sidebar-hover";
 const sidebarDisplayModeSchema = Schema.Literals(["expanded", "strip", "closed"]);
 
 type SidebarContextProps = {
   displayMode: SidebarDisplayMode;
+  collapsedMode: "strip" | "closed";
   setDisplayMode: (mode: SidebarDisplayMode) => void;
+  resetDisplayMode: () => void;
   hoverEnabled: boolean;
   setHoverEnabled: (enabled: boolean) => void;
   hoverOpen: boolean;
@@ -194,7 +199,12 @@ function createSidebarOpenStore(
     open: displayMode === "expanded",
     openMobile: false,
     displayMode,
-    collapsedMode: displayMode === "strip" ? "strip" : "closed",
+    collapsedMode:
+      displayMode !== "expanded"
+        ? displayMode
+        : displayModes
+          ? readLocalStorageValue(SIDEBAR_COLLAPSED_MODE_KEY, "closed", collapsedModeSchema)
+          : "closed",
     hoverEnabled: displayModes && readLocalStorageValue(SIDEBAR_HOVER_KEY, false, Schema.Boolean),
     hoverOpen: false,
   };
@@ -212,17 +222,23 @@ function createSidebarOpenStore(
     if (next.open !== state.open && !isMobileViewport()) announceSidebarVisibility(next.open, m);
     publish(next);
   };
-  const setDisplayMode = (displayMode: SidebarDisplayMode) => {
+  const setDisplayMode = (
+    displayMode: SidebarDisplayMode,
+    collapsedMode = displayMode === "expanded" ? state.collapsedMode : displayMode,
+  ) => {
     update({
       ...state,
       displayMode,
-      collapsedMode: displayMode === "expanded" ? state.collapsedMode : displayMode,
+      collapsedMode,
       open: displayMode === "expanded",
       hoverOpen: false,
     });
     if (displayModes) {
       try {
         setLocalStorageItem(SIDEBAR_DISPLAY_MODE_KEY, displayMode, sidebarDisplayModeSchema);
+        if (displayMode === "expanded") {
+          setLocalStorageItem(SIDEBAR_COLLAPSED_MODE_KEY, collapsedMode, collapsedModeSchema);
+        }
       } catch (error) {
         console.error("Could not save sidebar display mode.", error);
       }
@@ -236,20 +252,15 @@ function createSidebarOpenStore(
     if (hoverOpen === state.hoverOpen) return;
     update({ ...state, hoverOpen, open: state.displayMode === "expanded" || hoverOpen });
   };
-  const setHoverEnabled = (hoverEnabled: boolean) => {
+  const syncHoverPreference = () => {
+    const hoverEnabled = readLocalStorageValue(SIDEBAR_HOVER_KEY, false, Schema.Boolean);
+    if (hoverEnabled === state.hoverEnabled) return;
     update({
       ...state,
       hoverEnabled,
       hoverOpen: hoverEnabled && state.hoverOpen,
       open: state.displayMode === "expanded" || (hoverEnabled && state.hoverOpen),
     });
-    if (displayModes) {
-      try {
-        setLocalStorageItem(SIDEBAR_HOVER_KEY, hoverEnabled, Schema.Boolean);
-      } catch (error) {
-        console.error("Could not save sidebar hover preference.", error);
-      }
-    }
   };
   const setOpenMobile = (openMobile: boolean) => {
     if (openMobile === state.openMobile) return;
@@ -260,14 +271,26 @@ function createSidebarOpenStore(
   return {
     subscribe: (listener: () => void) => {
       listeners.add(listener);
+      const unsubscribe = displayModes
+        ? subscribeLocalStorageKey(SIDEBAR_HOVER_KEY, syncHoverPreference)
+        : undefined;
+      if (displayModes) syncHoverPreference();
       return () => {
+        unsubscribe?.();
         listeners.delete(listener);
       };
     },
     getSnapshot: () => state,
     setDisplayMode,
+    resetDisplayMode: () => setDisplayMode("expanded", "closed"),
     setHoverOpen,
-    setHoverEnabled,
+    setHoverEnabled: (enabled: boolean) => {
+      if (displayModes) {
+        writeLocalStorageValue(SIDEBAR_HOVER_KEY, enabled, false, Schema.Boolean, {
+          keepRejected: true,
+        });
+      }
+    },
     setOpen,
     setOpenMobile,
     toggle: () => (isMobileViewport() ? setOpenMobile(!state.openMobile) : setOpen(!state.open)),
@@ -298,11 +321,13 @@ function SidebarProvider({
   const [store] = React.useState(() =>
     createSidebarOpenStore(defaultOpen, displayModes, m, storageKey),
   );
-  const { open, openMobile, displayMode, hoverEnabled, hoverOpen } = React.useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot,
-  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- End transient overlays when their viewport disappears, without changing the saved desktop mode.
+  React.useLayoutEffect(() => {
+    if (isMobile) store.setHoverOpen(false);
+    else store.setOpenMobile(false);
+  }, [isMobile, store]);
+  const { open, openMobile, displayMode, collapsedMode, hoverEnabled, hoverOpen } =
+    React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const [mobileSheetMounted, setMobileSheetMounted] = React.useState(false);
   if (openMobile && !mobileSheetMounted) {
     setMobileSheetMounted(true);
@@ -317,6 +342,8 @@ function SidebarProvider({
   const contextValue: SidebarContextProps = {
     isMobile,
     displayMode,
+    collapsedMode,
+    resetDisplayMode: store.resetDisplayMode,
     setDisplayMode: store.setDisplayMode,
     hoverEnabled,
     setHoverEnabled: store.setHoverEnabled,
@@ -383,7 +410,10 @@ function SidebarProvider({
             <div
               aria-hidden="true"
               data-sidebar-hover-edge=""
-              className="fixed inset-y-0 left-0 z-60 w-2 [-webkit-app-region:no-drag]"
+              className={cn(
+                "fixed inset-y-0 left-0 z-60 [-webkit-app-region:no-drag]",
+                displayMode === "strip" ? "w-0.5" : "w-2",
+              )}
               onPointerEnter={(event) => {
                 if (event.pointerType === "mouse" || event.pointerType === "pen")
                   store.setHoverOpen(true);
@@ -543,19 +573,16 @@ function Sidebar({
       >
         <div
           className={cn(
-            "relative w-(--sidebar-width) bg-transparent",
+            "relative bg-transparent",
+            displayMode !== "expanded" && collapsible === "offcanvas"
+              ? "w-(--sidebar-hover-gap-width)"
+              : "w-(--sidebar-width)",
             "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
-            "group-data-[collapsible=offcanvas]:w-0",
             "group-data-[side=right]:rotate-180",
             variant === "floating" || variant === "inset"
               ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
           )}
-          style={
-            displayMode !== "expanded" && collapsible === "offcanvas"
-              ? { width: displayMode === "strip" ? "var(--sidebar-strip-width)" : 0 }
-              : undefined
-          }
           data-slot="sidebar-gap"
         />
         <div
@@ -671,7 +698,10 @@ function SidebarRestoreHandle({ options }: { options: SidebarResolvedResizableOp
         const width = clampSidebarWidth(nextWidth, options);
         container.style.left = restorePending ? "0px" : `${-width}px`;
         for (const element of [container, gap]) {
-          element.style.width = `${restorePending || element === container ? width : 0}px`;
+          element.style.width =
+            restorePending || element === container
+              ? `${width}px`
+              : "var(--sidebar-hover-gap-width)";
           element.style.transitionDuration = "0ms";
         }
         return width;
@@ -697,7 +727,7 @@ function SidebarRestoreHandle({ options }: { options: SidebarResolvedResizableOp
   const { ref: handleRef, ...drag } = resize;
   return (
     <div
-      className="fixed top-1/2 left-[8px] z-41 h-16 w-[16px] -translate-y-1/2 [-webkit-app-region:no-drag]"
+      className="fixed top-1/2 left-[calc(var(--sidebar-hover-gap-width)+8px)] z-41 h-16 w-[16px] -translate-y-1/2 [-webkit-app-region:no-drag]"
       data-slot="sidebar-restore-edge"
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setNear(true);
@@ -853,7 +883,7 @@ function SidebarRail({
       event.preventDefault();
       return;
     }
-    if (resolvedResizable && open) {
+    if (canResize) {
       event.preventDefault();
       return;
     }

@@ -310,7 +310,6 @@ import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
 import {
   cycleNewThreadEnvironment,
   isNewThreadEnvironmentShown,
-  scopeNewThreadPickerEntries,
   useNewThreadHiddenEnvironments,
 } from "./newThreadEnvironments";
 import { Kbd, KbdGroup } from "./ui/kbd";
@@ -804,7 +803,7 @@ function OpenCommandPaletteDialog(props: {
       connection.phase === "connected" ? [environmentId] : [],
     ),
   );
-  const projectPickerEntries = buildSidebarProjectPickerEntries({
+  const pickerInput = {
     groups: pickableGroups,
     preferredProjectRef: contextualProjectRef,
     hasReadyProvider: ({ environmentId, id }) => {
@@ -816,7 +815,8 @@ function OpenCommandPaletteDialog(props: {
         id,
       );
     },
-  });
+  } satisfies Parameters<typeof buildSidebarProjectPickerEntries>[0];
+  const projectPickerEntries = buildSidebarProjectPickerEntries(pickerInput);
   const toPickerProject = ({ group, targetProject }: (typeof projectPickerEntries)[number]) => ({
     ...targetProject,
     displayName: group.displayName,
@@ -825,16 +825,12 @@ function OpenCommandPaletteDialog(props: {
   const { hidden: hiddenNewThreadEnvironments } = useNewThreadHiddenEnvironments();
   const [viewingEnvironmentId, setViewingEnvironmentId] = useState<EnvironmentId | null>(null);
   const isNewThreadInView = currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP;
-  const newThreadScope = {
-    viewing: isNewThreadInView ? viewingEnvironmentId : null,
-    hidden: hiddenNewThreadEnvironments,
-    searching: deferredQuery.trim().length > 0,
-  };
-  const newThreadPickerEntries = scopeNewThreadPickerEntries(projectPickerEntries, newThreadScope);
   // Machines with projects, local first, for Ctrl+Tab in the new-thread picker.
   const newThreadEnvironmentIds = (() => {
     const withProjects = new Set(
-      pickableGroups.flatMap((group) => group.memberProjects.map((member) => member.environmentId)),
+      pickableGroups.flatMap((group) =>
+        group.memberProjects.filter(isPickableProjectMember).map((member) => member.environmentId),
+      ),
     );
     return environments
       .filter((environment) => withProjects.has(environment.environmentId))
@@ -846,10 +842,29 @@ function OpenCommandPaletteDialog(props: {
       })
       .map((environment) => environment.environmentId);
   })();
+  const newThreadScope = {
+    viewing:
+      isNewThreadInView &&
+      viewingEnvironmentId !== null &&
+      newThreadEnvironmentIds.includes(viewingEnvironmentId)
+        ? viewingEnvironmentId
+        : null,
+    hidden: hiddenNewThreadEnvironments,
+    searching: deferredQuery.trim().length > 0,
+  };
+  const newThreadPickerEntries =
+    newThreadScope.viewing === null &&
+    (newThreadScope.searching || newThreadScope.hidden.size === 0)
+      ? projectPickerEntries
+      : buildSidebarProjectPickerEntries({
+          ...pickerInput,
+          includeEnvironment: (id) => isNewThreadEnvironmentShown(id, newThreadScope),
+        });
   const viewingEnvironmentLabel =
-    viewingEnvironmentId === null
+    newThreadScope.viewing === null
       ? null
-      : (projectEnvironmentLocationById.get(viewingEnvironmentId)?.label ?? "Remote");
+      : (projectEnvironmentLocationById.get(newThreadScope.viewing)?.label ??
+        gt({ context: "machine location" })`Remote`);
   const hiddenEnvironmentCount = newThreadScope.searching
     ? 0
     : newThreadEnvironmentIds.filter((environmentId) =>
@@ -859,9 +874,12 @@ function OpenCommandPaletteDialog(props: {
     viewingEnvironmentLabel !== null
       ? gt`Projects on ${{ environment: viewingEnvironmentLabel }}`
       : hiddenEnvironmentCount > 0
-        ? `Projects · ${hiddenEnvironmentCount} ${hiddenEnvironmentCount === 1 ? "machine" : "machines"} hidden`
-        : "Projects";
-  const canSwitchNewThreadEnvironment = isNewThreadInView && newThreadEnvironmentIds.length > 1;
+        ? gt`Projects · Hidden machines (${{ count: hiddenEnvironmentCount }})`
+        : gt`Projects`;
+  const canSwitchNewThreadEnvironment =
+    isNewThreadInView &&
+    (newThreadEnvironmentIds.length > 1 ||
+      newThreadEnvironmentIds.some((id) => hiddenNewThreadEnvironments.has(id)));
   const cycleViewingEnvironment = (direction: 1 | -1) => {
     setViewingEnvironmentId((current) =>
       cycleNewThreadEnvironment(current, newThreadEnvironmentIds, direction),
@@ -1208,21 +1226,7 @@ function OpenCommandPaletteDialog(props: {
         locationByEnvironmentId: projectEnvironmentLocationById,
         pin: projectPin,
         runProject: async (project) => {
-          const group = projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
-          const contextualProjectIsEligible =
-            contextualProjectRef !== null &&
-            isNewThreadEnvironmentShown(contextualProjectRef.environmentId, newThreadScope) &&
-            group?.memberProjects.some(
-              (member) =>
-                member.environmentId === contextualProjectRef.environmentId &&
-                member.id === contextualProjectRef.projectId &&
-                isPickableProjectMember(member),
-            );
-          await handleNewThread(
-            contextualProjectIsEligible
-              ? contextualProjectRef
-              : scopeProjectRef(project.environmentId, project.id),
-          );
+          await handleNewThread(scopeProjectRef(project.environmentId, project.id));
         },
       });
       const noProjectEnvironmentId =
