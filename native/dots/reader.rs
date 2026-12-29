@@ -48,6 +48,7 @@ pub async fn read_dot(paths: Arg0DispatchPaths) -> color_eyre::Result<()> {
 enum Command {
     Send { text: String },
     Older,
+    Resume { id: String },
 }
 
 struct History {
@@ -215,6 +216,12 @@ async fn listen(
                         ("sent", history.send(client,room,text).await.is_ok())
                     }
                     Command::Older => ("older",history.older(client,room).await.is_ok()),
+                    Command::Resume { id } => {
+                        client.check_login().await?;
+                        emit(json!({"type":"resumed","id":id}))?;
+                        history.publish(&profile, connected)?;
+                        continue;
+                    }
                 };
                 client.check_login().await?;
                 if ok {

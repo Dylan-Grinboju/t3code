@@ -9,7 +9,8 @@ import * as Queue from "effect/Queue";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { vi } from "vite-plus/test";
+import * as TestClock from "effect/testing/TestClock";
+import { expect, vi } from "vite-plus/test";
 import { DesktopCustomFrontend } from "../../app/DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopConfig from "../../app/DesktopConfig.ts";
@@ -93,8 +94,9 @@ const setup = Effect.fn("test.dotReader")(function* ({
     Effect.promise(() =>
       Promise.resolve(handlers.get(channel)!({ sender, senderFrame: sender.mainFrame }, payload)),
     );
+  const emit = (event: unknown) => Queue.offer(output, JSON.stringify(event) + "\n");
   const receive = Effect.fn("test.dotReader.receive")(function* (id: string, event: unknown) {
-    yield* Queue.offer(output, JSON.stringify(event) + "\n");
+    yield* emit(event);
     assert.deepEqual(yield* Queue.take(events), [DOT_SNAPSHOT, id, event]);
   });
   const available = () => {
@@ -102,7 +104,19 @@ const setup = Effect.fn("test.dotReader")(function* ({
     sync.get(DOT_AVAILABLE)!(event);
     return event.returnValue;
   };
-  return { handlers, sender, frontend, call, receive, writes, events, available, commands };
+  return {
+    handlers,
+    sender,
+    frontend,
+    call,
+    receive,
+    emit,
+    writes,
+    events,
+    output,
+    available,
+    commands,
+  };
 });
 
 it.effect("keeps the Dot command channel unavailable without the local helper", () =>
@@ -143,7 +157,7 @@ it.effect("packaged Macs only expose the bundled Dot executable to the built-in 
 
 it.effect("only the active Dot session in the original desktop frame can send messages", () =>
   Effect.gen(function* () {
-    const { sender, frontend, call, receive, writes, events } = yield* setup({ override: "/dot" });
+    const { sender, frontend, call, receive, writes, emit } = yield* setup({ override: "/dot" });
     const snapshot = {
       type: "snapshot",
       name: "Dot",
@@ -156,8 +170,14 @@ it.effect("only the active Dot session in the original desktop frame can send me
     assert.isFalse(yield* call(DOT_COMMAND, { id: "first", command }));
     yield* receive("first", snapshot);
     yield* call(DOT_READER, { id: "first", open: false });
-    assert.deepEqual(yield* Queue.take(events), [DOT_SNAPSHOT, "first", null]);
+    assert.isFalse(yield* call(DOT_COMMAND, { id: "first", command }));
+    yield* emit({ ...snapshot, name: "Hidden" });
     yield* call(DOT_READER, { id: "second", open: true });
+    assert.deepEqual(writes.splice(0), ['{"type":"resume","id":"second"}\n']);
+    assert.isFalse(yield* call(DOT_COMMAND, { id: "second", command }));
+    yield* emit({ type: "resumed", id: "first" });
+    yield* emit({ ...snapshot, name: "Still hidden" });
+    yield* emit({ type: "resumed", id: "second" });
     yield* receive("second", snapshot);
     assert.isFalse(yield* call(DOT_COMMAND, { id: "first", command }));
     frontend.mockReturnValueOnce({ assetDirectory: "/custom" });
@@ -173,5 +193,58 @@ it.effect("only the active Dot session in the original desktop frame can send me
     sender.mainFrame = { detached: false, send: vi.fn() };
     assert.isFalse(yield* call(DOT_COMMAND, { id: "second", command }));
     assert.deepEqual(writes, [JSON.stringify(command) + "\n", '{"type":"older"}\n']);
+  }),
+);
+
+it.effect("reuses the helper until one hour after the most recent close", () =>
+  Effect.gen(function* () {
+    const { call, receive, emit, commands, writes, sender } = yield* setup({ override: "/dot" });
+    const snapshot = {
+      type: "snapshot",
+      name: "Dot",
+      connected: true,
+      hasOlder: false,
+      messages: [],
+    };
+    yield* call(DOT_READER, { id: "a", open: true });
+    yield* receive("a", snapshot);
+    yield* call(DOT_READER, { id: "a", open: false });
+    yield* TestClock.adjust("59 minutes");
+    yield* call(DOT_READER, { id: "b", open: true });
+    yield* emit({ type: "resumed", id: "b" });
+    yield* receive("b", snapshot);
+    yield* TestClock.adjust("2 minutes");
+    yield* receive("b", snapshot);
+    yield* call(DOT_READER, { id: "b", open: false });
+    yield* TestClock.adjust("59 minutes");
+    expect(sender.off).not.toHaveBeenCalled();
+    yield* emit(snapshot);
+    yield* TestClock.adjust("1 minute");
+    expect(sender.off).toHaveBeenCalledWith("destroyed", expect.any(Function));
+    yield* call(DOT_READER, { id: "c", open: true });
+    yield* receive("c", snapshot);
+    assert.deepEqual(commands, ["/dot", "/dot"]);
+    assert.deepEqual(writes, ['{"type":"resume","id":"b"}\n']);
+  }),
+);
+
+it.effect("does not reveal cached history if the helper exits before confirming sign-in", () =>
+  Effect.gen(function* () {
+    const { call, receive, emit, events, output } = yield* setup({ override: "/dot" });
+    const snapshot = {
+      type: "snapshot",
+      name: "Dot",
+      connected: true,
+      hasOlder: false,
+      messages: [],
+    };
+    yield* call(DOT_READER, { id: "old", open: true });
+    yield* receive("old", snapshot);
+    yield* call(DOT_READER, { id: "old", open: false });
+    yield* call(DOT_READER, { id: "new", open: true });
+    yield* emit(snapshot);
+    yield* Queue.shutdown(output);
+    assert.deepEqual(yield* Queue.take(events), [DOT_SNAPSHOT, "new", null]);
+    assert.isFalse(yield* call(DOT_COMMAND, { id: "new", command: { type: "older" } }));
   }),
 );

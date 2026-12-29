@@ -17,7 +17,22 @@ import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
 import { DOT_AVAILABLE, DOT_COMMAND, DOT_READER, DOT_SNAPSHOT } from "../channels.ts";
 
-const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(DesktopDotEventSchema));
+const decode = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Union([
+      DesktopDotEventSchema,
+      Schema.Struct({ type: Schema.Literal("resumed"), id: Schema.String }),
+    ]),
+  ),
+);
+
+type HelperCommand = DesktopDotCommand | { type: "resume"; id: string };
+
+interface DotView {
+  id: string | undefined;
+  verified: boolean;
+  expiry?: Fiber.Fiber<void>;
+}
 
 const resolveDotHelper = Effect.fn("desktop.resolveDotHelper")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -46,10 +61,10 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   let active:
     | {
-        id: string;
+        view: DotView;
         frame: Electron.WebFrameMain;
         fiber: Fiber.Fiber<void>;
-        write: (command: DesktopDotCommand) => Effect.Effect<boolean>;
+        write: (command: HelperCommand) => Effect.Effect<boolean>;
       }
     | undefined;
   yield* ipc.handle(
@@ -58,7 +73,14 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
       payload: Schema.Struct({ id: Schema.String, command: DesktopDotCommandSchema }),
       result: Schema.Boolean,
       handler: Effect.fn("desktop.dotCommand")(function* ({ id, command }, event) {
-        if (!active || active.id !== id || !event || frontend.current()) return false;
+        if (
+          !active ||
+          active.view.id !== id ||
+          !active.view.verified ||
+          !event ||
+          frontend.current()
+        )
+          return false;
         if (
           active.frame !== event.senderFrame ||
           active.frame.detached ||
@@ -78,16 +100,37 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
         if (!event || frontend.current()) return;
         const sender = event.sender as Electron.WebContents;
         if (sender.isDestroyed() || sender.mainFrame !== event.senderFrame) return;
-        if (!open && (active?.id !== id || active.frame !== event.senderFrame)) return;
-        if (active) yield* Fiber.interrupt(active.fiber);
+        const current = active;
+        if (!open) {
+          if (!current || current.view.id !== id || current.frame !== event.senderFrame) return;
+          current.view.id = undefined;
+          current.view.verified = false;
+          current.view.expiry = yield* Effect.sleep("1 hour").pipe(
+            Effect.andThen(() => Fiber.interrupt(current.fiber)),
+            Effect.forkIn(scope),
+          );
+          return;
+        }
+        if (current?.view.expiry && current.frame === event.senderFrame) {
+          yield* Fiber.interrupt(current.view.expiry);
+          delete current.view.expiry;
+          current.view.id = id;
+          if (yield* current.write({ type: "resume", id })) return;
+          current.view.id = undefined;
+        }
+        if (current) yield* Fiber.interrupt(current.fiber);
         active = undefined;
-        if (!open || sender.isDestroyed() || sender.mainFrame !== event.senderFrame) return;
+        if (sender.isDestroyed() || sender.mainFrame !== event.senderFrame) return;
         const frame = sender.mainFrame;
+        const view: DotView = { id, verified: true };
         let input: ChildProcessSpawner.ChildProcessHandle["stdin"] | undefined;
         const pending = new Set<DesktopDotCommand["type"]>();
-        const write = (command: DesktopDotCommand) => {
-          if (!input || pending.has(command.type)) return Effect.succeed(false);
-          pending.add(command.type);
+        const write = (command: HelperCommand) => {
+          if (!input) return Effect.succeed(false);
+          if (command.type !== "resume") {
+            if (pending.has(command.type)) return Effect.succeed(false);
+            pending.add(command.type);
+          }
           return Stream.run(
             Stream.encodeText(Stream.make(JSON.stringify(command) + "\n")),
             input,
@@ -95,7 +138,7 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
             Effect.match({
               onSuccess: () => true,
               onFailure: () => {
-                pending.delete(command.type);
+                if (command.type !== "resume") pending.delete(command.type);
                 return false;
               },
             }),
@@ -117,9 +160,20 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
             Stream.mapEffect((line) => decode(line)),
             Stream.runForEach((event) =>
               Effect.sync(() => {
+                if (event.type === "resumed") {
+                  if (view.id === event.id) view.verified = true;
+                  return;
+                }
                 if (event.type === "snapshot") input = child.stdin;
                 else pending.delete(event.type === "sent" ? "send" : "older");
-                if (!frame.detached && !frontend.current()) frame.send(DOT_SNAPSHOT, id, event);
+                if (
+                  view.id !== undefined &&
+                  view.verified &&
+                  !frame.detached &&
+                  !frontend.current()
+                ) {
+                  frame.send(DOT_SNAPSHOT, view.id, event);
+                }
               }),
             ),
           );
@@ -129,12 +183,13 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
           Effect.ignoreCause(),
           Effect.ensuring(
             Effect.sync(() => {
-              if (!frame.detached) frame.send(DOT_SNAPSHOT, id, null);
+              input = undefined;
+              if (view.id !== undefined && !frame.detached) frame.send(DOT_SNAPSHOT, view.id, null);
             }),
           ),
           Effect.forkIn(scope),
         );
-        active = { id, frame, fiber, write };
+        active = { view, frame, fiber, write };
         const stop = () => {
           input = undefined;
           fiber.interruptUnsafe();
@@ -146,6 +201,7 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
         };
         sender.on("did-start-navigation", navigating);
         fiber.addObserver(() => {
+          view.expiry?.interruptUnsafe();
           sender.off("destroyed", stop);
           sender.off("render-process-gone", stop);
           sender.off("did-start-navigation", navigating);
