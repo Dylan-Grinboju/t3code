@@ -1,3 +1,5 @@
+import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
+import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH } from "@t3tools/contracts/assistantCitations";
 import type {
   DesktopBridge,
   DesktopDotEvent,
@@ -5,36 +7,61 @@ import type {
   DesktopDotSnapshot,
 } from "@t3tools/contracts/ipc";
 import { useGT } from "gt-react";
-import { ArrowUpIcon, LoaderCircleIcon, XIcon } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { ArrowUpIcon, LoaderCircleIcon, QuoteIcon, XIcon } from "lucide-react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 import { isElectron } from "../../env";
 import { useClientSettings } from "../../hooks/useSettings";
-import type { MarkdownExtensions } from "../../markdown/wordsHast";
 import { textDirection } from "../../textDirection";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
-import ChatMarkdown from "../ChatMarkdown";
+import { ContextChip, ContextChipAction, ContextChipLabel } from "../ContextChip";
+import { AssistantSelectionToolbar } from "../chat/AssistantSelectionToolbar";
+import { MessageCopyButton } from "../chat/MessageCopyButton";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { useNavigateToMainApp } from "../sidebar/mainAppLocation";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { Textarea } from "../ui/textarea";
 import { BotAvatar } from "./BotIdentity";
+import { DotMarkdown } from "./DotMarkdown";
 
 type WatchDot = NonNullable<DesktopBridge["watchDot"]>;
 type CommandState = "idle" | "pending" | "failed";
+interface Quote {
+  id: number;
+  text: string;
+  comment: string;
+}
+
 interface DotView {
   snapshot: DesktopDotSnapshot | null | undefined;
   draft: string;
+  quotes: readonly Quote[];
   sent: CommandState;
   older: CommandState;
 }
 
-const markdown: MarkdownExtensions = { inert: true };
-const initial: DotView = { snapshot: undefined, draft: "", sent: "idle", older: "idle" };
+const initial: DotView = {
+  snapshot: undefined,
+  draft: "",
+  quotes: [],
+  sent: "idle",
+  older: "idle",
+};
+
+function dotMessageText({ quotes, draft }: DotView) {
+  const blocks = quotes.flatMap(({ text, comment }) => [text.replace(/^/gm, "> "), comment]);
+  return [...blocks, draft].filter((block) => block.trim()).join("\n\n");
+}
+
+function focusComment(input: HTMLTextAreaElement | null) {
+  input?.focus();
+  input?.setSelectionRange(input.value.length, input.value.length);
+}
 
 function createConversation(watch: WatchDot) {
   let view = initial;
+  let nextQuoteId = 0;
   let session: DesktopDotSession | undefined;
   let notify: (() => void) | undefined;
   function update(changes: Partial<DotView>) {
@@ -45,8 +72,10 @@ function createConversation(watch: WatchDot) {
     if (!event) update({ ...initial, snapshot: null });
     else if (event.type === "snapshot") update({ snapshot: event });
     else if (event.type === "older") update({ older: event.ok ? "idle" : "failed" });
-    else if (event.ok) update({ sent: "idle", draft: "" });
-    else update({ sent: "failed" });
+    else if (view.sent === "pending") {
+      if (event.ok) update({ sent: "idle", draft: "", quotes: [] });
+      else update({ sent: "failed" });
+    }
   }
   return {
     read: () => view,
@@ -66,11 +95,31 @@ function createConversation(watch: WatchDot) {
     edit(draft: string) {
       if (view.snapshot && view.sent !== "pending") update({ draft, sent: "idle" });
     },
+    cite(text: string, comment = "") {
+      if (!view.snapshot || view.sent === "pending") return false;
+      update({
+        quotes: [...view.quotes, { id: nextQuoteId++, text, comment }],
+        sent: "idle",
+      });
+      return true;
+    },
+    editQuote(quote: Quote, comment: string | null) {
+      if (!view.snapshot || view.sent === "pending") return;
+      update({
+        quotes:
+          comment === null
+            ? view.quotes.filter((item) => item.id !== quote.id)
+            : view.quotes.map((item) => (item.id === quote.id ? { ...item, comment } : item)),
+        sent: "idle",
+      });
+    },
     send() {
       const connection = session;
-      if (!connection || !view.snapshot || !view.draft.trim() || view.sent === "pending") return;
+      if (!connection || !view.snapshot || view.sent === "pending") return;
+      const text = dotMessageText(view);
+      if (!text) return;
       update({ sent: "pending" });
-      void connection.send(view.draft).catch(() => {
+      void connection.send(text).catch(() => {
         if (connection === session && view.sent === "pending") update({ sent: "failed" });
       });
     },
@@ -97,13 +146,16 @@ function DotPage({ watch, reconnect }: { watch: WatchDot; reconnect: () => void 
   const gt = useGT();
   const navigateBack = useNavigateToMainApp();
   const [conversation] = useState(() => createConversation(watch));
-  const { snapshot, draft, sent, older } = useSyncExternalStore(
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const sendShortcut = useClientSettings((settings) => settings.sendShortcut);
+  const { snapshot, draft, quotes, sent, older } = useSyncExternalStore(
     conversation.subscribe,
     conversation.read,
   );
   const name = snapshot?.name.trim() || gt`ChatGPT Dot`;
   const sending = sent === "pending";
-  const canSend = !sending && draft.trim().length > 0;
+  const canSend = !sending && (draft.trim().length > 0 || quotes.length > 0);
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden">
       <WorkspacePageHeader electron={isElectron}>
@@ -145,7 +197,18 @@ function DotPage({ watch, reconnect }: { watch: WatchDot; reconnect: () => void 
         </div>
       ) : (
         <>
-          <div className="flex min-h-0 flex-1 flex-col-reverse scrollbar-gutter-both overflow-y-auto overscroll-contain px-6">
+          {!sending && (
+            <AssistantSelectionToolbar
+              viewport={viewport}
+              isWorking={false}
+              threadRef={null}
+              onQuote={conversation.cite}
+            />
+          )}
+          <div
+            ref={setViewport}
+            className="flex min-h-0 flex-1 flex-col-reverse scrollbar-gutter-both overflow-y-auto overscroll-contain px-6"
+          >
             <div className="mx-auto min-h-full w-full max-w-(--chat-content-max-width) shrink-0 space-y-6 py-5">
               {snapshot.hasOlder && (
                 <div className="flex flex-col items-center gap-1 [overflow-anchor:none]">
@@ -184,36 +247,115 @@ function DotPage({ watch, reconnect }: { watch: WatchDot; reconnect: () => void 
                   className="mb-2 text-sm text-destructive"
                 >{gt`Delivery unconfirmed. Check the conversation before trying again.`}</p>
               )}
-              <div className="flex items-end gap-2 rounded-2xl border bg-background p-2 shadow-sm focus-within:border-ring">
-                <Textarea
-                  unstyled
-                  className="min-w-0 flex-1"
-                  rows={1}
-                  aria-label={gt`Message your Dot`}
-                  placeholder={gt`Message your Dot`}
-                  value={draft}
-                  readOnly={sending}
-                  onChange={(event) => conversation.edit(event.currentTarget.value)}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key !== "Enter" ||
-                      event.shiftKey ||
-                      event.nativeEvent.isComposing ||
-                      event.keyCode === 229
-                    )
-                      return;
-                    event.preventDefault();
-                    if (!event.repeat) conversation.send();
-                  }}
-                />
-                <Button
-                  disabled={!canSend}
-                  size="icon"
-                  aria-label={gt`Send message`}
-                  onClick={conversation.send}
-                >
-                  {sending ? <LoaderCircleIcon className="animate-spin" /> : <ArrowUpIcon />}
-                </Button>
+              <div className="rounded-2xl border bg-background p-2 shadow-sm focus-within:border-ring">
+                {quotes.length > 0 && (
+                  <div className="max-h-[30dvh] space-y-2 overflow-y-auto px-1 py-1 text-sm">
+                    {quotes.map((quote) => (
+                      <div
+                        key={quote.id}
+                        data-citation-comment-editor="true"
+                        className="rounded-xl bg-muted/60 px-2.5 pt-2 pb-1"
+                      >
+                        <ContextChip
+                          kind="citation"
+                          data-assistant-citation-chip="true"
+                          className="flex w-full gap-1.5"
+                        >
+                          <QuoteIcon aria-hidden="true" />
+                          <ContextChipLabel
+                            className="flex-1"
+                            dir={textDirection(quote.text)}
+                            title={quote.text}
+                          >
+                            {quote.text}
+                          </ContextChipLabel>
+                          <ContextChipAction
+                            aria-label={gt`Remove citation`}
+                            disabled={sending}
+                            onClick={() => {
+                              conversation.editQuote(quote, null);
+                              composer.current?.focus();
+                            }}
+                          >
+                            <XIcon aria-hidden="true" />
+                          </ContextChipAction>
+                        </ContextChip>
+                        <textarea
+                          ref={focusComment}
+                          dir="auto"
+                          rows={1}
+                          className="field-sizing-content block max-h-32 w-full resize-none bg-transparent py-1 outline-none placeholder:text-muted-foreground"
+                          aria-label={gt`Comment on selected text`}
+                          placeholder={gt`Add an optional comment...`}
+                          value={quote.comment}
+                          maxLength={ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
+                          readOnly={sending}
+                          onChange={(event) =>
+                            conversation.editQuote(quote, event.currentTarget.value)
+                          }
+                          onKeyDown={(event) => {
+                            if (
+                              event.nativeEvent.isComposing ||
+                              event.keyCode === 229 ||
+                              event.shiftKey ||
+                              event.altKey
+                            )
+                              return;
+                            if (event.key !== "Enter" && event.key !== "Escape") return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            composer.current?.focus();
+                            if (
+                              event.key === "Enter" &&
+                              !event.repeat &&
+                              (event.metaKey || event.ctrlKey)
+                            )
+                              conversation.send();
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex items-end gap-2">
+                  <Textarea
+                    ref={composer}
+                    unstyled
+                    className="min-w-0 flex-1 [&_textarea]:resize-none"
+                    rows={1}
+                    aria-label={gt`Message your Dot`}
+                    placeholder={gt`Message your Dot`}
+                    value={draft}
+                    readOnly={sending}
+                    onChange={(event) => conversation.edit(event.currentTarget.value)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key !== "Enter" ||
+                        event.shiftKey ||
+                        event.altKey ||
+                        (composerRequiresModifier(sendShortcut, draft) &&
+                          !event.ctrlKey &&
+                          !event.metaKey) ||
+                        event.nativeEvent.isComposing ||
+                        event.keyCode === 229
+                      )
+                        return;
+                      event.preventDefault();
+                      if (!event.repeat) conversation.send();
+                    }}
+                  />
+                  <Button
+                    disabled={!canSend}
+                    size="icon"
+                    aria-label={gt`Send message`}
+                    onClick={() => {
+                      conversation.send();
+                      composer.current?.focus();
+                    }}
+                  >
+                    {sending ? <LoaderCircleIcon className="animate-spin" /> : <ArrowUpIcon />}
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
@@ -233,8 +375,16 @@ function DotMessage({
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   return (
-    <article className={message.mine ? "flex flex-col items-end gap-1" : "space-y-1"}>
-      <header className="flex max-w-full items-center gap-2 text-xs">
+    <article className={message.mine ? "group flex flex-col items-end gap-1" : "group space-y-1"}>
+      <header className="flex max-w-full items-center gap-2 text-xs select-none">
+        {message.text && (
+          <span
+            className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[side=right]:order-last"
+            data-side={message.mine ? "left" : "right"}
+          >
+            <MessageCopyButton text={message.text} variant="ghost" size="icon-xs" />
+          </span>
+        )}
         <bdi className="truncate font-medium">{message.mine ? gt`You` : name}</bdi>
         <time className="shrink-0 text-muted-foreground" dateTime={message.time}>
           {formatDateTimeTimestamp(message.time, timestampFormat)}
@@ -245,17 +395,14 @@ function DotMessage({
       ) : message.mine ? (
         <p
           dir={textDirection(message.text)}
-          className="max-w-[90%] rounded-2xl bg-muted px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere"
+          className="max-w-[80%] rounded-2xl bg-message px-4 py-2 text-sm text-message-foreground leading-relaxed whitespace-pre-wrap wrap-anywhere"
         >
           {message.text}
         </p>
       ) : (
-        <ChatMarkdown
-          text={message.text}
-          cwd={undefined}
-          parseRawHtml={false}
-          extensions={markdown}
-        />
+        <div data-assistant-citation-source={message.id}>
+          <DotMarkdown text={message.text} />
+        </div>
       )}
     </article>
   );

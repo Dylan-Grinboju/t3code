@@ -1,7 +1,7 @@
 import "../../index.css";
 import type { DesktopDotEvent, DesktopDotSnapshot } from "@t3tools/contracts/ipc";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { act, render, stubGlobal } from "../../../test/render";
 import { DotConversation } from "./DotConversation";
 
@@ -85,7 +85,7 @@ it("sends once, preserves unconfirmed drafts, and clears the view on disconnect"
   expect(fake.close).toHaveBeenCalledTimes(2);
 });
 
-it("renders inert Dot markdown and allows retrying older history", async () => {
+it("renders Dot markdown without images or local file links and allows retrying older history", async () => {
   const fake = setup();
   using _bridge = stubGlobal("desktopBridge", { watchDot: fake.watchDot });
   await using screen = await render(<DotConversation />);
@@ -108,4 +108,69 @@ it("renders inert Dot markdown and allows retrying older history", async () => {
   await fake.push({ type: "older", ok: true });
   await expect.element(screen.getByText("previous message")).toBeVisible();
   await expect.element(older).not.toBeInTheDocument();
+});
+
+async function cite(source: Element) {
+  await userEvent.click(source);
+  await act(() => {
+    const range = document.createRange();
+    range.selectNodeContents(source);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+  const action = page.getByRole("button", { name: "Cite selection in composer" });
+  await expect.element(action).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Pin selection to shelf" }))
+    .not.toBeInTheDocument();
+  expect(
+    page.getByRole("toolbar", { name: "Selection actions" }).element().querySelectorAll("button"),
+  ).toHaveLength(1);
+  await action.click();
+}
+
+it("quotes rendered replies without exposing thread actions and keeps comments until delivery", async () => {
+  const fake = setup();
+  using _bridge = stubGlobal("desktopBridge", { watchDot: fake.watchDot });
+  using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  await using screen = await render(<DotConversation />);
+  const reply = { ...first, mine: false, id: "2", text: "**All done**\nSecond line" };
+  await fake.push({ ...snapshot, messages: [first, reply] });
+  const composer = screen.getByRole("textbox", { name: "Message your Dot" });
+  const comment = screen.getByRole("textbox", { name: "Comment on selected text" });
+  const remove = screen.getByRole("button", { name: "Remove citation" });
+  const source = screen.container.querySelector("[data-assistant-citation-source]")!;
+  await screen.getByRole("button", { name: "Copy message" }).last().click();
+  expect(write).toHaveBeenCalledWith(reply.text);
+  await composer.fill("draft");
+  await cite(source);
+  await expect.element(comment).toHaveFocus();
+  await comment.fill("Check this");
+  await userEvent.keyboard("{Shift>}{Enter}{/Shift}again{Enter}");
+  await expect.element(composer).toHaveFocus();
+  await expect.element(composer).toHaveValue("draft");
+  await cite(source.querySelector("strong")!);
+  await remove.last().click();
+  await expect.element(comment).toHaveValue("Check this\nagain");
+  await userEvent.keyboard("{Enter}");
+  expect(fake.send).toHaveBeenCalledExactlyOnceWith(
+    "> All done\n> Second line\n\nCheck this\nagain\n\ndraft",
+  );
+  await expect.element(remove).toBeDisabled();
+  await fake.push({ type: "sent", ok: false });
+  await expect.element(comment).toHaveValue("Check this\nagain");
+  await comment.fill("Check again");
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  expect(fake.send).toHaveBeenLastCalledWith("> All done\n> Second line\n\nCheck again\n\ndraft");
+  await fake.push({ type: "sent", ok: true });
+  await expect.element(comment).not.toBeInTheDocument();
+  await expect.element(composer).toHaveValue("");
+  await cite(source);
+  await comment.fill("another comment");
+  await fake.push(null);
+  await screen.getByRole("button", { name: "Reconnect" }).click();
+  await fake.push(snapshot);
+  await expect.element(comment).not.toBeInTheDocument();
 });
