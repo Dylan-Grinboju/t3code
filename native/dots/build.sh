@@ -23,6 +23,7 @@ cp reader.rs "$tui/src/t3_dot.rs"
 cp main.rs "$tui/src/bin/t3-dot.rs"
 printf '\nmod t3_dot;\npub use t3_dot::read_dot;\n' >> "$tui/src/lib.rs"
 printf '\nimpl Subscription { pub(crate) async fn next_batch(&mut self) -> Option<Batch> { self.receiver.recv().await } }\n' >> "$tui/src/dot/live.rs"
+printf '\nimpl Client { pub(crate) async fn verify_viewer(&self) -> anyhow::Result<()> { self.viewer().await.map(drop) } }\n' >> "$tui/src/dot/transport.rs"
 printf '\n[[bin]]\nname = "t3-dot"\npath = "src/bin/t3-dot.rs"\n' >> "$tui/Cargo.toml"
 
 cd "$root/build/codex-rs"

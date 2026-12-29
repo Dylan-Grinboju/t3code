@@ -37,7 +37,7 @@ pub async fn read_dot(paths: Arg0DispatchPaths) -> color_eyre::Result<()> {
     let client = Client::connect(&config, &handle)
         .await
         .map_err(std::io::Error::other)?;
-    let result = listen(&client, &config, &handle).await;
+    let result = tokio::try_join!(client.verify_viewer(), listen(&client, &config, &handle));
     server.shutdown().await?;
     result.map_err(std::io::Error::other)?;
     Ok(())
@@ -61,6 +61,14 @@ struct History {
 impl History {
     fn merge(&mut self, items: impl IntoIterator<Item = Message>) {
         for message in items {
+            if self
+                .messages
+                .get(&message.id)
+                .is_some_and(|old| old.updated_at > message.updated_at)
+                && message.deleted_at.is_none()
+            {
+                continue;
+            }
             if message.deleted_at.is_some() {
                 self.messages.remove(&message.id);
             } else if message.is_confirmed_participant_message(&self.viewer, &self.member)
@@ -69,6 +77,20 @@ impl History {
                 self.messages.insert(message.id.clone(), message);
             }
         }
+    }
+
+    fn add_live(&mut self, message: Message) -> bool {
+        if !message.is_confirmed_participant_message(&self.viewer, &self.member)
+            || message.reply_root_message_id.is_some()
+            || self
+                .messages
+                .get(&message.id)
+                .is_some_and(|old| old.updated_at >= message.updated_at)
+        {
+            return false;
+        }
+        self.messages.insert(message.id.clone(), message);
+        true
     }
 
     fn publish(&self, profile: &Profile, connected: bool) -> anyhow::Result<()> {
@@ -168,8 +190,22 @@ async fn listen(
     history.publish(&profile, connected)?;
     let mut check = tokio::time::interval(Duration::from_secs(5));
     let mut input = BufReader::new(tokio::io::stdin()).lines();
+    let mut refresh = false;
+    let mut since = None;
+    let mut fetching = None;
     loop {
+        if refresh && fetching.is_none() {
+            fetching = Some(Box::pin(client.snapshot(&profile, since.take())));
+            refresh = false;
+        }
         tokio::select! {
+            result = async { fetching.as_mut().unwrap().await }, if fetching.is_some() => {
+                fetching = None;
+                let snapshot = result?;
+                anyhow::ensure!(snapshot.viewer == history.viewer && snapshot.dot_member == history.member);
+                history.merge(snapshot.page.items);
+                history.publish(&profile, connected)?;
+            }
             _ = check.tick() => client.check_login().await?,
             line = input.next_line() => {
                 let Some(line) = line? else { return Ok(()) };
@@ -188,31 +224,41 @@ async fn listen(
             }
             frame = subscription.next_batch() => {
                 let Some(batch) = frame else { anyhow::bail!("Dot stream closed") };
-                let mut refresh = false;
-                let mut since = None;
+                let mut publish = false;
                 for update in batch.updates {
                     match update {
                         Update::Subscribed { gap } => {
                             connected = true;
+                            publish = true;
                             if gap {
-                                since = history.messages.values().map(|m| m.created_at).max();
+                                if let Some(last) = history.messages.values().map(|m| m.created_at).max() {
+                                    since = Some(since.map_or(last, |at| at.min(last)));
+                                }
                             }
                         }
-                        Update::Disconnected if connected => connected = false,
+                        Update::Disconnected if connected => {
+                            connected = false;
+                            publish = true;
+                            continue;
+                        }
+                        Update::Added(added) => {
+                            if let Some(body) = added.and_then(|a| a.body) {
+                                publish |= history.add_live(*body);
+                                continue;
+                            }
+                        }
                         Update::Changed(id) => {
                             if let Some(old) = history.messages.remove(&id) {
                                 since = Some(since.map_or(old.created_at, |at| at.min(old.created_at)));
                             }
                         }
-                        Update::Added(_) | Update::Refresh => (),
+                        Update::Refresh => (),
                         _ => continue,
                     }
                     refresh = true;
                 }
-                if refresh {
-                    let snapshot = client.snapshot(&profile, since).await?;
-                    anyhow::ensure!(snapshot.viewer == history.viewer && snapshot.dot_member == history.member);
-                    history.merge(snapshot.page.items);
+                if publish {
+                    client.check_login().await?;
                     history.publish(&profile, connected)?;
                 }
             }
