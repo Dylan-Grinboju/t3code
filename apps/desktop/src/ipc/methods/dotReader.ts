@@ -4,6 +4,7 @@ import {
   type DesktopDotCommand,
 } from "@t3tools/contracts/ipc";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isExecutableFileWithNode } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
@@ -18,18 +19,28 @@ import { DOT_AVAILABLE, DOT_COMMAND, DOT_READER, DOT_SNAPSHOT } from "../channel
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(DesktopDotEventSchema));
 
+const resolveDotHelper = Effect.fn("desktop.resolveDotHelper")(function* () {
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  if (!environment.isPackaged) {
+    const path = (yield* HostProcess.Environment).T3_DOT_HELPER;
+    return path && environment.path.isAbsolute(path) ? path : undefined;
+  }
+  if (environment.platform !== "darwin" || environment.processArch !== "arm64") return;
+  const path = environment.path.join(environment.resourcesPath, "bin", "t3-dot");
+  if (yield* Effect.promise(() => isExecutableFileWithNode(path))) return path;
+});
+
 export const installDotReader = Effect.fn("desktop.installDotReader")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const frontend = yield* DesktopCustomFrontend;
-  const helper = (yield* HostProcess.Environment).T3_DOT_HELPER;
-  const enabled = !environment.isPackaged && !!helper && environment.path.isAbsolute(helper);
+  const helper = yield* resolveDotHelper();
   yield* ipc.handleSync({
     channel: DOT_AVAILABLE,
     trace: false,
-    handler: () => Effect.succeed(enabled && !frontend.current()),
+    handler: () => Effect.succeed(!!helper && !frontend.current()),
   });
-  if (!enabled || !helper) return;
+  if (!helper) return;
   const switches = yield* Semaphore.make(1);
   const scope = yield* Effect.scope;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

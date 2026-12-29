@@ -52,6 +52,13 @@ export function BotsSidebar({
       aria-label={gt`Bots`}
       className="max-h-[30vh] shrink-0 overflow-y-auto border-b border-sidebar-border pb-2"
     >
+      {bots.map((bot) => (
+        <BotRow
+          key={scopedThreadKey(scopeThreadRef(bot.environmentId, bot.id))}
+          bot={bot}
+          {...rowProps}
+        />
+      ))}
       {watchDot && (
         <Link
           to="/dot"
@@ -65,13 +72,6 @@ export function BotsSidebar({
           <span className="min-w-0 flex-1 truncate text-xs font-medium">{gt`ChatGPT Dot`}</span>
         </Link>
       )}
-      {bots.map((bot) => (
-        <BotRow
-          key={scopedThreadKey(scopeThreadRef(bot.environmentId, bot.id))}
-          bot={bot}
-          {...rowProps}
-        />
-      ))}
     </nav>
   );
 }

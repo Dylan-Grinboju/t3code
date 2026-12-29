@@ -365,6 +365,38 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("ships the Dot executable and notices only in Apple Silicon Mac releases", () =>
+    Effect.gen(function* () {
+      const resources = (platform: "mac" | "win", arch: "arm64" | "x64", version = "0.1.18") =>
+        createBuildConfig(
+          platform,
+          platform === "mac" ? "dmg" : "nsis",
+          version,
+          false,
+          false,
+          undefined,
+          undefined,
+          false,
+          arch,
+        ).pipe(
+          Effect.map((config) =>
+            (config.extraResources as { to: string }[])
+              .map(({ to }) => to)
+              .filter((to) => to.includes("t3-dot")),
+          ),
+        );
+      assert.deepEqual(yield* resources("mac", "arm64"), [
+        "bin/t3-dot",
+        "licenses/t3-dot/LICENSE",
+        "licenses/t3-dot/NOTICE",
+      ]);
+      assert.deepEqual(yield* resources("mac", "x64"), []);
+      assert.deepEqual(yield* resources("win", "arm64"), []);
+      assert.deepEqual(yield* resources("win", "x64"), []);
+      assert.deepEqual(yield* resources("mac", "arm64", "0.1.18-pr.1.1"), []);
+    }),
+  );
+
   it.effect("packages every platform with Node inspector flags off and run-as-Node left on", () =>
     Effect.gen(function* () {
       const fuses = (platform: "mac" | "linux" | "win", target: string, signed: boolean) =>

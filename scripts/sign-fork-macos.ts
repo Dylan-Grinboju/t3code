@@ -18,6 +18,7 @@ const signApp = Effect.fn("ForkMacSigning.signApp")(function* (app: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const dot = path.join(app, "Contents", "Resources", "bin", "t3-dot");
   const frameworks = path.join(app, "Contents", "Frameworks");
   const helpers = (yield* fs.readDirectory(frameworks))
     .filter((name) => name.endsWith(".app"))
@@ -25,7 +26,17 @@ const signApp = Effect.fn("ForkMacSigning.signApp")(function* (app: string) {
   const exitCode = yield* spawner.exitCode(
     ChildProcess.make(
       "/usr/bin/codesign",
-      ["--force", "--keychain", keychain, "--sign", identity, "--timestamp=none", ...helpers, app],
+      [
+        "--force",
+        "--keychain",
+        keychain,
+        "--sign",
+        identity,
+        "--timestamp=none",
+        dot,
+        ...helpers,
+        app,
+      ],
       { stderr: "inherit" },
     ),
   );

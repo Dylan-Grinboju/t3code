@@ -44,4 +44,12 @@ export RUSTY_V8_SRC_BINDING_PATH="$root/src_binding_$release.rs"
 )
 sed -i.orig 's|^v8 = { git = .*rusty_v8.*|v8 = { path = "../../v8" }|' Cargo.toml
 sed -i.orig -e 's/^version = "0.0.0"$/version = "0.180.0"/' -e '/^source = "git+.*rusty_v8.git/d' Cargo.lock
-CARGO_TARGET_DIR="$root" CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked -j 5 -p codex-tui --bin t3-dot
+export CARGO_TARGET_DIR="$root"
+if [[ "${1:-}" == --release ]]; then
+  export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_STRIP=symbols
+  export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=64
+  export CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_PROFILE_RELEASE_INCREMENTAL=false
+  cargo build --locked --release -j 6 -p codex-tui --bin t3-dot
+else
+  CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked -j 5 -p codex-tui --bin t3-dot
+fi
