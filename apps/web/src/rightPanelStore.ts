@@ -164,6 +164,7 @@ export const ISSUES_PANEL_REF = scopeThreadRef(
 const isPullRequestsPanelKey = (threadKey: string) =>
   threadKey.endsWith(":pull-requests-panel") ||
   threadKey.endsWith(":issues-panel") ||
+  threadKey.endsWith(":dot-panel") ||
   threadKey.endsWith(":workflows-panel");
 
 export interface ThreadRightPanelState {

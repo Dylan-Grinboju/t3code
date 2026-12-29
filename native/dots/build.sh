@@ -19,6 +19,7 @@ unpack_revision https://github.com/openai/codex.git "$codex" "$root/build"
 unpack_revision https://github.com/openai-oss-forks/rusty_v8.git "$v8" "$root/v8"
 
 tui="$root/build/codex-rs/tui"
+patch -s -d "$tui/src/dot" -p0 < upload.patch
 cp reader.rs "$tui/src/t3_dot.rs"
 cp main.rs "$tui/src/bin/t3-dot.rs"
 printf '\nmod t3_dot;\npub use t3_dot::read_dot;\n' >> "$tui/src/lib.rs"

@@ -1,5 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { DesktopDotCommandSchema } from "@t3tools/contracts/ipc";
+import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -322,7 +324,19 @@ it.effect("never starts before opt-in and stops even an open conversation on opt
       hasOlder: false,
       messages: [],
     });
-    const command = { type: "send", text: "hello" };
+    const command = {
+      type: "send",
+      text: "",
+      images: [
+        {
+          type: "image",
+          name: "photo.png",
+          mimeType: "image/png",
+          sizeBytes: 8,
+          dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+        },
+      ],
+    };
     assert.isTrue(yield* call(DOT_COMMAND, { id: "chat", command }));
     assert.deepEqual(JSON.parse(writes[0]!), command);
     yield* receive("chat", { type: "sent", ok: true });
@@ -335,3 +349,27 @@ it.effect("never starts before opt-in and stops even an open conversation on opt
     assert.deepEqual(commands, ["/dot"]);
   }),
 );
+
+it("rejects empty sends, unsafe names and mismatched or excessive attachments", () => {
+  const valid = Schema.is(DesktopDotCommandSchema);
+  const image = {
+    type: "image",
+    name: "photo.png",
+    mimeType: "image/png",
+    sizeBytes: 8,
+    dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+  };
+  const send = (images: unknown[]) => valid({ type: "send", text: " ", images });
+  expect(send([image])).toBe(true);
+  expect(send([])).toBe(false);
+  expect(send(Array.from({ length: 11 }, () => image))).toBe(false);
+  for (const changes of [
+    { name: "../photo.png" },
+    { name: "" },
+    { sizeBytes: 1 },
+    { mimeType: "image/jpeg" },
+    { mimeType: "image/svg+xml", dataUrl: "data:image/svg+xml;base64,iVBORw0KGgo=" },
+  ]) {
+    expect(send([{ ...image, ...changes }])).toBe(false);
+  }
+});

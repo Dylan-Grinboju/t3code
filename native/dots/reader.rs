@@ -1,11 +1,13 @@
 use crate::dot::live::{Offsets, Subscription, Update};
-use crate::dot::transport::{Client, Message, Profile};
+use crate::dot::transport::{Attachment, Client, Message, Profile, UploadedImage, MAX_IMAGES};
 use crate::{
     AppServerTarget, Arg0DispatchPaths, CloudConfigBundleLoader, ConfigBuilder, EmbeddedStorage,
     EnvironmentManager, LoaderOverrides,
 };
+use base64::Engine;
 use codex_app_server_client::AppServerRequestHandle;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::Write;
 use std::sync::Arc;
@@ -46,9 +48,59 @@ pub async fn read_dot(paths: Arg0DispatchPaths) -> color_eyre::Result<()> {
 #[derive(serde::Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 enum Command {
-    Send { text: String },
+    Send {
+        text: String,
+        #[serde(default)]
+        images: Vec<Image>,
+    },
     Older,
-    Resume { id: String },
+    Resume {
+        id: String,
+    },
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Image {
+    name: String,
+    mime_type: String,
+    size_bytes: usize,
+    data_url: String,
+}
+
+impl Image {
+    fn decode(self) -> anyhow::Result<(String, Vec<u8>)> {
+        anyhow::ensure!(!self.name.trim().is_empty() && self.name.chars().count() <= 128);
+        anyhow::ensure!(
+            !self.name.contains(['/', '\\']) && !self.name.chars().any(char::is_control)
+        );
+        anyhow::ensure!((1..=10 * 1024 * 1024).contains(&self.size_bytes));
+        let prefix = format!("data:{};base64,", self.mime_type);
+        let encoded = self
+            .data_url
+            .strip_prefix(&prefix)
+            .ok_or_else(|| anyhow::anyhow!("Invalid image"))?;
+        anyhow::ensure!(encoded.len() == self.size_bytes.div_ceil(3) * 4);
+        let bytes = base64::engine::general_purpose::STANDARD.decode(encoded)?;
+        anyhow::ensure!(bytes.len() == self.size_bytes);
+        let format = image::guess_format(&bytes)?;
+        anyhow::ensure!(matches!(
+            format,
+            image::ImageFormat::Png
+                | image::ImageFormat::Jpeg
+                | image::ImageFormat::WebP
+                | image::ImageFormat::Gif
+        ));
+        anyhow::ensure!(format.to_mime_type() == self.mime_type);
+        Ok((self.name, bytes))
+    }
+}
+
+struct PendingSend {
+    text: String,
+    images: Vec<(String, [u8; 32])>,
+    request: Uuid,
+    uploaded: Vec<UploadedImage>,
 }
 
 struct History {
@@ -56,7 +108,7 @@ struct History {
     member: String,
     before: Option<String>,
     messages: HashMap<String, Message>,
-    unconfirmed: Option<(String, Uuid)>,
+    unconfirmed: Option<PendingSend>,
 }
 
 impl History {
@@ -109,6 +161,10 @@ impl History {
                     "mine": m.account_user_id.as_ref() == Some(&self.viewer),
                     "text": m.content.sanitized_text(),
                     "time": m.created_at.to_rfc3339(),
+                    "fileNames": m.content.attachments.iter().filter_map(|attachment| match attachment {
+                        Attachment::File { file, .. } => Some(file.as_ref().and_then(|info| info.name.as_deref()).unwrap_or_default()),
+                        _ => None,
+                    }).collect::<Vec<_>>(),
                 })
             })
             .collect();
@@ -131,22 +187,75 @@ impl History {
         Ok(())
     }
 
-    async fn send(&mut self, client: &Client, room: &str, text: String) -> anyhow::Result<()> {
-        anyhow::ensure!(!text.trim().is_empty());
-        let request = self
+    async fn send(
+        &mut self,
+        client: &Client,
+        room: &str,
+        text: String,
+        images: Vec<Image>,
+    ) -> anyhow::Result<()> {
+        anyhow::ensure!(!text.trim().is_empty() || !images.is_empty());
+        anyhow::ensure!(images.len() <= MAX_IMAGES);
+        let decoded = images
+            .into_iter()
+            .map(Image::decode)
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        anyhow::ensure!(
+            decoded.iter().map(|(_, bytes)| bytes.len()).sum::<usize>() <= 80 * 1024 * 1024
+        );
+        let images = decoded
+            .iter()
+            .map(|(name, bytes)| (name.clone(), Sha256::digest(bytes).into()))
+            .collect::<Vec<_>>();
+        if !self
             .unconfirmed
             .as_ref()
-            .filter(|(draft, _)| draft == &text)
-            .map(|(_, id)| *id)
-            .unwrap_or_else(Uuid::new_v4);
-        let key = request.to_string();
+            .is_some_and(|pending| pending.text == text && pending.images == images)
+        {
+            self.unconfirmed = Some(PendingSend {
+                text,
+                images,
+                request: Uuid::new_v4(),
+                uploaded: Vec::new(),
+            });
+        }
+        let pending = self.unconfirmed.as_mut().unwrap();
+        let key = pending.request.to_string();
         if !self.messages.values().any(|m| {
             m.account_user_id.as_ref() == Some(&self.viewer)
                 && m.request_id.as_deref() == Some(key.as_str())
         }) {
-            let result = client.send(room, request, &text, &[], None).await;
-            self.unconfirmed = Some((text, request));
-            let message = result?;
+            for (index, (name, bytes)) in
+                decoded.into_iter().enumerate().skip(pending.uploaded.len())
+            {
+                client.check_login().await?;
+                client
+                    .upload_image_bytes(
+                        room,
+                        name,
+                        bytes,
+                        index,
+                        &mut pending.uploaded,
+                        &mut pending.request,
+                        None::<(
+                            &crate::dot::transport::PreviewDecoder,
+                            fn(crate::dot::transport::Preview),
+                        )>,
+                    )
+                    .await?;
+            }
+            if !pending.uploaded.is_empty() {
+                client.check_login().await?;
+            }
+            let message = client
+                .send(
+                    room,
+                    pending.request,
+                    &pending.text,
+                    &pending.uploaded,
+                    None,
+                )
+                .await?;
             anyhow::ensure!(message.account_user_id.as_ref() == Some(&self.viewer));
             self.merge([message]);
         }
@@ -211,9 +320,9 @@ async fn listen(
             line = input.next_line() => {
                 let Some(line) = line? else { return Ok(()) };
                 let (action, ok) = match serde_json::from_str(&line)? {
-                    Command::Send {text} => {
+                    Command::Send {text, images} => {
                         client.recheck_login(config, handle).await?;
-                        ("sent", history.send(client,room,text).await.is_ok())
+                        ("sent", history.send(client,room,text,images).await.is_ok())
                     }
                     Command::Older => ("older",history.older(client,room).await.is_ok()),
                     Command::Resume { id } => {

@@ -1,75 +1,83 @@
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { parseUrl } from "@t3tools/shared/url";
-import { Link } from "@tanstack/react-router";
-import { useGT } from "gt-react";
-import type { ComponentPropsWithoutRef } from "react";
+import type { Element, Root } from "hast";
 
 import { useClientSettings } from "../../hooks/useSettings";
-import { ensureLocalApi } from "../../localApi";
-import { createMarkdownRenderer } from "../chat/markdownRenderer";
-import { toastManager } from "../ui/toast";
+import { wordsHast } from "../../markdown/wordsHast";
+import ChatMarkdown from "../ChatMarkdown";
+import { transformMarkdownUrls } from "../chat/markdownRenderer";
+import { threadLinkOrigins } from "../chat/MarkdownThreadLink";
+import { MESSAGE_HEADING_LEVEL } from "../chat/TimelineRowParts";
 
-function DotLink({ href, children }: ComponentPropsWithoutRef<"a">) {
-  const gt = useGT();
-  if (!href) return children;
-  const thread = parseThreadLinkHref(href);
-  if (thread?.environmentId) {
-    const { environmentId, threadId } = thread;
-    if (![environmentId, threadId].every((id) => /^[\w-]+(?:\.[\w-]+)*$/.test(id))) return children;
-    return (
-      <Link to="/$environmentId/$threadId" params={{ environmentId, threadId }} preload={false}>
-        {children}
-      </Link>
-    );
-  }
+function safeLink(href: string, origins: readonly string[]) {
   const url = parseUrl(href);
-  if (url?.protocol !== "https:" || url.username || url.password) return children;
-  return (
-    <a
-      href={url.href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(event) => {
-        event.preventDefault();
-        void ensureLocalApi()
-          .shell.openExternal(url.href)
-          .catch(() => {
-            toastManager.add({ type: "error", title: gt`Unable to open in browser` });
-          });
-      }}
-    >
-      {children}
-    </a>
-  );
+  if (!url || url.username || url.password) return "";
+  const thread = parseThreadLinkHref(href, url.protocol === "https:" ? origins : []);
+  if (thread) {
+    return thread.environmentId !== null &&
+      [thread.environmentId, thread.threadId].every((id) => /^[\w-]+(?:\.[\w-]+)*$/.test(id))
+      ? href
+      : "";
+  }
+  return url.protocol === "https:" ? url.href : "";
 }
 
-function dotRenderer(math: boolean) {
-  return createMarkdownRenderer({
-    markdown: {
-      math,
-      breaks: false,
-      escapeHtml: true,
-      insights: false,
-      localFileLinks: false,
-      extensions: {},
-    },
-    components: {
-      a: DotLink,
-      img: ({ alt }) => alt ?? null,
-    },
-    urlTransform: (url, key, node) => (node.tagName === "a" && key === "href" ? url : ""),
-  });
+function restrictDotContent(node: Root | Element) {
+  for (const child of node.children) {
+    if (child.type !== "element") continue;
+    if (child.tagName === "a" && !child.properties.href) {
+      child.tagName = "span";
+      child.properties = {};
+    } else if (child.tagName === "img" || child.properties.dataCodexArtifactTemplate) {
+      const label = String(child.properties.alt ?? child.properties.dataDisplayName ?? "");
+      child.tagName = "span";
+      child.properties = {};
+      child.children = [{ type: "text", value: label }];
+    } else if (
+      child.tagName === "code" &&
+      /language-(draft|mermaid)/i.test(String(child.properties.className))
+    ) {
+      child.properties.className = ["language-text"];
+    }
+    restrictDotContent(child);
+  }
 }
 
-const plainRenderer = dotRenderer(false);
-const mathRenderer = dotRenderer(true);
-
-export function DotMarkdown({ text }: { text: string }) {
+export function DotMarkdown({
+  text,
+  mine = false,
+  panelRef,
+}: {
+  text: string;
+  mine?: boolean;
+  panelRef?: ScopedThreadRef | null | undefined;
+}) {
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
-  const renderer = math ? mathRenderer : plainRenderer;
+  const tree = wordsHast(text, {
+    math,
+    breaks: mine || shouldPreserveAssistantLineBreaks(text),
+    escapeHtml: true,
+    insights: false,
+    localFileLinks: false,
+    extensions: mine ? { userMessage: true, leadingWhitespace: true } : {},
+  });
+  const origins = threadLinkOrigins(panelRef?.environmentId ?? null);
+  transformMarkdownUrls(tree, (url, key, node) =>
+    node.tagName === "a" && key === "href" ? safeLink(url, origins) : "",
+  );
+  restrictDotContent(tree);
   return (
-    <div className="chat-markdown w-full min-w-0 text-sm leading-relaxed text-foreground/[calc(90%+var(--appearance-contrast-boost)/10)] [overflow-wrap:anywhere] [word-break:break-word]">
-      {renderer.element(renderer.parse(text))}
-    </div>
+    <ChatMarkdown
+      text={text}
+      tree={tree}
+      cwd={undefined}
+      threadRef={panelRef ?? undefined}
+      sourceControlContent
+      privateLinks
+      headingLevelOffset={MESSAGE_HEADING_LEVEL}
+      className={mine ? "text-message-foreground user-message-markdown" : ""}
+    />
   );
 }

@@ -34,6 +34,7 @@ export function ThreadContextChip(props: {
   projectId?: ProjectId | null;
   copyMarkdown?: string;
   unreadable?: boolean;
+  preload?: false;
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
@@ -68,6 +69,7 @@ export function ThreadContextChip(props: {
               <Link
                 to="/$environmentId/$threadId"
                 params={{ environmentId, threadId }}
+                {...(props.preload === false ? { preload: false } : {})}
                 onClick={(event) => {
                   const shell = readThreadShell(threadRef);
                   if (shell?.lineage.sideChat !== true || event.button !== 0) return;

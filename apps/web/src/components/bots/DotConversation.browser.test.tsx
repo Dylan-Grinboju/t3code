@@ -45,9 +45,10 @@ it("sends once, preserves unconfirmed drafts, and clears the view on disconnect"
   using _bridge = stubGlobal("desktopBridge", { watchDot: fake.watchDot });
   await using screen = await render(<DotConversation />);
   await fake.push(snapshot);
-  const composer = screen.getByRole("textbox");
-  const button = screen.getByRole("button", { name: "Send message" });
-  await composer.fill("hello");
+  const composer = screen.getByRole("textbox", { name: "Message your Dot" });
+  const button = screen.getByRole("button", { name: /Submit(ting)? message/ });
+  await composer.click();
+  await userEvent.keyboard("hello");
   await userEvent.keyboard("{Shift>}{Enter}{/Shift}again");
   await act(() => {
     composer
@@ -61,7 +62,7 @@ it("sends once, preserves unconfirmed drafts, and clears the view on disconnect"
   expect(fake.send).toHaveBeenCalledExactlyOnceWith("hello\nagain");
   await expect.element(button).toBeDisabled();
   await fake.push({ type: "sent", ok: false });
-  await expect.element(composer).toHaveValue("hello\nagain");
+  expect(composer.element().textContent).toBe("helloagain");
   await fake.push({ ...snapshot, connected: false });
   await fake.push(snapshot);
   expect(fake.send).toHaveBeenCalledTimes(1);
@@ -70,16 +71,18 @@ it("sends once, preserves unconfirmed drafts, and clears the view on disconnect"
     ...snapshot,
     messages: [...snapshot.messages, { ...first, id: "3", text: "hello\nagain" }],
   });
-  await expect.element(composer).toHaveValue("hello\nagain");
+  expect(composer.element().textContent).toBe("helloagain");
   await fake.push({ type: "sent", ok: true });
   expect(fake.send).toHaveBeenCalledTimes(2);
-  await expect.element(composer).toHaveValue("");
-  await composer.fill("private draft");
+  expect(fake.send).toHaveBeenLastCalledWith("hello\nagain");
+  expect(composer.element().textContent).toBe("");
+  await composer.click();
+  await userEvent.keyboard("private draft");
   await fake.push(null);
   await expect.element(screen.getByRole("log")).not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Reconnect" }).click();
   await fake.push({ ...snapshot, name: "", messages: [] });
-  await expect.element(screen.getByRole("textbox")).toHaveValue("");
+  expect(composer.element().textContent).toBe("");
   await expect.element(screen.getByText("hello")).not.toBeInTheDocument();
   await screen.unmount();
   expect(fake.close).toHaveBeenCalledTimes(2);
@@ -93,7 +96,7 @@ it("renders Dot markdown without images or local file links and allows retrying 
   await expect.element(screen.getByText("All done")).toBeVisible();
   const log = screen.getByRole("log").element();
   expect(log.querySelector("strong")?.textContent).toBe("All done");
-  expect(log.querySelector("img, a")).toBeNull();
+  expect(log.querySelector("img, a[href]")).toBeNull();
   const older = screen.getByRole("button", { name: "Load older messages" });
   await older.click();
   await expect.element(older).toBeDisabled();
@@ -144,13 +147,14 @@ it("quotes rendered replies without exposing thread actions and keeps comments u
   const source = screen.container.querySelector("[data-assistant-citation-source]")!;
   await screen.getByRole("button", { name: "Copy message" }).last().click();
   expect(write).toHaveBeenCalledWith(reply.text);
-  await composer.fill("draft");
+  await composer.click();
+  await userEvent.keyboard("draft");
   await cite(source);
   await expect.element(comment).toHaveFocus();
   await comment.fill("Check this");
   await userEvent.keyboard("{Shift>}{Enter}{/Shift}again{Enter}");
   await expect.element(composer).toHaveFocus();
-  await expect.element(composer).toHaveValue("draft");
+  await expect.element(composer).toHaveTextContent("draft");
   await cite(source.querySelector("strong")!);
   await remove.last().click();
   await expect.element(comment).toHaveValue("Check this\nagain");
@@ -166,11 +170,46 @@ it("quotes rendered replies without exposing thread actions and keeps comments u
   expect(fake.send).toHaveBeenLastCalledWith("> All done\n> Second line\n\nCheck again\n\ndraft");
   await fake.push({ type: "sent", ok: true });
   await expect.element(comment).not.toBeInTheDocument();
-  await expect.element(composer).toHaveValue("");
+  expect(composer.element().textContent).toBe("");
   await cite(source);
   await comment.fill("another comment");
   await fake.push(null);
   await screen.getByRole("button", { name: "Reconnect" }).click();
   await fake.push(snapshot);
   await expect.element(comment).not.toBeInTheDocument();
+});
+
+it("keeps a pending image on failure and removes it on confirmed delivery", async () => {
+  const fake = setup();
+  using _bridge = stubGlobal("desktopBridge", { watchDot: fake.watchDot });
+  await using screen = await render(<DotConversation />);
+  await fake.push(snapshot);
+  const transfer = new DataTransfer();
+  const png = atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  );
+  transfer.items.add(
+    new File([Uint8Array.from(png, (c) => c.charCodeAt(0))], "mock.png", { type: "image/png" }),
+  );
+  const editor = screen.getByRole("textbox", { name: "Message your Dot" });
+  await act(() => {
+    editor
+      .element()
+      .dispatchEvent(
+        new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: transfer }),
+      );
+  });
+  const remove = screen.getByRole("button", { name: "Remove mock.png" });
+  await expect.element(remove).toBeVisible();
+  expect(fake.send).not.toHaveBeenCalled();
+  const submit = screen.getByRole("button", { name: "Submit message" });
+  await submit.click();
+  expect(fake.send).toHaveBeenCalledExactlyOnceWith("", [
+    expect.objectContaining({ name: "mock.png", dataUrl: "data:image/png;base64," + btoa(png) }),
+  ]);
+  await fake.push({ type: "sent", ok: false });
+  await expect.element(remove).toBeEnabled();
+  await submit.click();
+  await fake.push({ type: "sent", ok: true });
+  await expect.element(remove).not.toBeInTheDocument();
 });

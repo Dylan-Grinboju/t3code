@@ -1,3 +1,4 @@
+import type { UploadChatImageAttachment } from "@t3tools/contracts/chatAttachment";
 import type {
   DesktopDotCommand,
   DesktopDotEvent,
@@ -152,7 +153,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
             }
           };
           return {
-            send: (text: string) => dispatch({ type: "send", text }),
+            send: (text: string, images?: readonly UploadChatImageAttachment[]) =>
+              dispatch({ type: "send", text, ...(images?.length ? { images } : {}) }),
             loadOlder: () => dispatch({ type: "older" }),
             close: () => {
               if (closed) return;
