@@ -144,6 +144,7 @@ it.effect("packaged Macs only expose the bundled Dot executable to the built-in 
     assert.isTrue(app.available());
     app.frontend.mockReturnValueOnce({ assetDirectory: "/custom" });
     assert.isFalse(app.available());
+    yield* app.call(DOT_READER, { id: null, open: true });
     yield* app.call(DOT_READER, { id: "chat", open: true });
     yield* app.receive("chat", {
       type: "snapshot",
@@ -167,6 +168,7 @@ it.effect("only the active Dot session in the original desktop frame can send me
       messages: [],
     };
     const command = { type: "send", text: "one\ntwo" };
+    yield* call(DOT_READER, { id: null, open: true });
     yield* call(DOT_READER, { id: "first", open: true });
     assert.isFalse(yield* call(DOT_COMMAND, { id: "first", command }));
     yield* receive("first", snapshot);
@@ -293,6 +295,7 @@ it.effect("does not reveal cached history if the helper exits before confirming 
       hasOlder: false,
       messages: [],
     };
+    yield* call(DOT_READER, { id: null, open: true });
     yield* call(DOT_READER, { id: "old", open: true });
     yield* receive("old", snapshot);
     yield* call(DOT_READER, { id: "old", open: false });
@@ -301,5 +304,34 @@ it.effect("does not reveal cached history if the helper exits before confirming 
     yield* Queue.shutdown(output);
     assert.deepEqual(yield* Queue.take(events), [DOT_SNAPSHOT, "new", null]);
     assert.isFalse(yield* call(DOT_COMMAND, { id: "new", command: { type: "older" } }));
+  }),
+);
+
+it.effect("never starts before opt-in and stops even an open conversation on opt-out", () =>
+  Effect.gen(function* () {
+    const { call, commands, events, receive, sender, writes } = yield* setup({ override: "/dot" });
+    yield* call(DOT_READER, { id: "early", open: true });
+    assert.deepEqual(yield* Queue.take(events), [DOT_SNAPSHOT, "early", null]);
+    assert.deepEqual(commands, []);
+    yield* call(DOT_READER, { id: null, open: true });
+    yield* call(DOT_READER, { id: "chat", open: true });
+    yield* receive("chat", {
+      type: "snapshot",
+      name: "Dot",
+      connected: true,
+      hasOlder: false,
+      messages: [],
+    });
+    const command = { type: "send", text: "hello" };
+    assert.isTrue(yield* call(DOT_COMMAND, { id: "chat", command }));
+    assert.deepEqual(JSON.parse(writes[0]!), command);
+    yield* receive("chat", { type: "sent", ok: true });
+    yield* call(DOT_READER, { id: null, open: false });
+    assert.deepEqual(yield* Queue.take(events), [DOT_SNAPSHOT, "chat", null]);
+    expect(sender.off).toHaveBeenCalledWith("destroyed", expect.any(Function));
+    assert.isFalse(yield* call(DOT_COMMAND, { id: "chat", command }));
+    yield* call(DOT_READER, { id: "disabled", open: true });
+    assert.deepEqual(yield* Queue.take(events), [DOT_SNAPSHOT, "disabled", null]);
+    assert.deepEqual(commands, ["/dot"]);
   }),
 );

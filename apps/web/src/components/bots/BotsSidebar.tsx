@@ -1,3 +1,4 @@
+import { useDotEnabled } from "../../hooks/useDotEnabled";
 import { useGT } from "gt-react";
 import { PinIcon } from "lucide-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -60,10 +61,10 @@ export function BotsSidebar({
 }: BotRowProps & { bots: ReadonlyArray<EnvironmentThreadShell> }) {
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const watchDot = window.desktopBridge?.watchDot;
+  const [dotEnabled] = useDotEnabled();
   const [updates] = useState(createDotUnreadStore);
   const unread = useSyncExternalStore(updates.subscribe, updates.read);
-  if (bots.length === 0 && !watchDot) return null;
+  if (bots.length === 0 && !dotEnabled) return null;
   return (
     <nav
       aria-label={gt`Bots`}
@@ -76,7 +77,7 @@ export function BotsSidebar({
           {...rowProps}
         />
       ))}
-      {watchDot && (
+      {dotEnabled && (
         <Link
           to="/dot"
           className={botRowClassName}

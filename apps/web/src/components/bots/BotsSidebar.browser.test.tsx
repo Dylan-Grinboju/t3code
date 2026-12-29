@@ -1,5 +1,8 @@
 import { expect, it, vi } from "vite-plus/test";
 import { act, render, stubGlobal } from "../../../test/render";
+import { DOT_ENABLED_KEY } from "../../hooks/useDotEnabled";
+import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
+import * as Schema from "effect/Schema";
 import { SidebarProvider } from "../ui/sidebar";
 import { BotsSidebar } from "./BotsSidebar";
 
@@ -16,6 +19,7 @@ it("shows the current unread signal and clears it without opening the Dot conver
     },
   });
   {
+    localStorage.removeItem(DOT_ENABLED_KEY);
     await using screen = await render(
       <SidebarProvider>
         <BotsSidebar
@@ -34,6 +38,8 @@ it("shows the current unread signal and clears it without opening the Dot conver
         />
       </SidebarProvider>,
     );
+    await expect.element(screen.getByRole("link", { name: /ChatGPT Dot/ })).not.toBeInTheDocument();
+    await act(() => writeLocalStorageValue(DOT_ENABLED_KEY, true, false, Schema.Boolean));
     const badge = screen.getByRole("link", { name: /ChatGPT Dot/ }).getByText("New update");
     await expect.element(badge).toBeInTheDocument();
     await act(() => update(false));
@@ -41,6 +47,9 @@ it("shows the current unread signal and clears it without opening the Dot conver
     await act(() => update(true));
     await expect.element(badge).toBeInTheDocument();
     expect(watchDot).not.toHaveBeenCalled();
+    await act(() => writeLocalStorageValue(DOT_ENABLED_KEY, false, false, Schema.Boolean));
+    await expect.element(screen.getByRole("link", { name: /ChatGPT Dot/ })).not.toBeInTheDocument();
+    localStorage.removeItem(DOT_ENABLED_KEY);
   }
   expect(unsubscribe).toHaveBeenCalled();
 });

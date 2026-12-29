@@ -1,6 +1,7 @@
 import type { MessageResolver } from "../../i18n/messages";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { isElectron } from "../../env";
+import { isDotSupported, useDotEnabled } from "../../hooks/useDotEnabled";
 import { useClientSettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
 import {
   FORK_RELEASE_TAG,
@@ -72,8 +73,9 @@ const FORK_FEATURES = [
   },
   {
     title: msg("ChatGPT Dot"),
+    visible: isDotSupported,
     description: msg(
-      "On a Mac with Apple silicon, T3 stays connected to your primary Dot while the app is open. The sidebar flags new messages without desktop notifications. Chat history stays in memory.",
+      "On a Mac with Apple silicon, turn on ChatGPT Dot under Chat above. New replies are marked in the sidebar without desktop notifications, and chat history stays in memory.",
     ),
   },
   {
@@ -291,6 +293,30 @@ function SlackLinkTrustSetting() {
   );
 }
 
+function ChatGptDotSetting() {
+  const gt = useGT();
+  const setting = useSearchableSetting();
+  const [enabled, setEnabled] = useDotEnabled();
+
+  return (
+    <SettingsRow
+      {...setting("fork-chatgpt-dot")}
+      description={gt`Show your primary Dot in the sidebar and stay connected while T3 is open. Off by default.`}
+      resetAction={
+        enabled ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset ChatGPT Dot to default`}
+            onClick={() => setEnabled(false)}
+          />
+        ) : null
+      }
+      control={
+        <Switch checked={enabled} onCheckedChange={setEnabled} aria-label={gt`ChatGPT Dot`} />
+      }
+    />
+  );
+}
+
 function TypeToCiteSetting() {
   const gt = useGT();
   const setting = useSearchableSetting();
@@ -390,6 +416,7 @@ export function ForkSettingsPanel() {
       <SettingsSection id="fork-chat" title={gt`Chat`}>
         <ThreadMotionSettings />
         <TypeToCiteSetting />
+        {isDotSupported() && <ChatGptDotSetting />}
       </SettingsSection>
       <SettingsSection id="fork-browser" title={gt`Browser`}>
         <SettingsUnavailableGroup
@@ -408,17 +435,19 @@ export function ForkSettingsPanel() {
           targetIds={[]}
           transitionDurationMs={transitionDurationMs}
         >
-          {FORK_FEATURES.map((feature) => (
-            <SettingsRow
-              key={feature.title}
-              title={messages(feature.title)}
-              description={
-                "details" in feature
-                  ? `${messages(feature.description)} ${messages(feature.details)}`
-                  : messages(feature.description)
-              }
-            />
-          ))}
+          {FORK_FEATURES.filter((feature) => !("visible" in feature) || feature.visible()).map(
+            (feature) => (
+              <SettingsRow
+                key={feature.title}
+                title={messages(feature.title)}
+                description={
+                  "details" in feature
+                    ? `${messages(feature.description)} ${messages(feature.details)}`
+                    : messages(feature.description)
+                }
+              />
+            ),
+          )}
         </AdvancedSettings>
       </SettingsSection>
     </SettingsPageContainer>

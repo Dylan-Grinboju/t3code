@@ -116,7 +116,6 @@ if (dotAvailable) {
     dotUnread = unread;
     for (const listener of dotUnreadListeners) listener(unread);
   });
-  void ipcRenderer.invoke(IpcChannels.DOT_READER, { id: null, open: true }).catch(() => {});
 }
 
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
@@ -125,6 +124,11 @@ let cachedLocalEnvironmentEnabled: boolean | undefined;
 contextBridge.exposeInMainWorld("desktopBridge", {
   ...(dotAvailable
     ? {
+        setDotEnabled: (enabled: boolean) => {
+          void ipcRenderer
+            .invoke(IpcChannels.DOT_READER, { id: null, open: enabled })
+            .catch(() => {});
+        },
         watchDotUnread: (receive: (unread: boolean) => void) => {
           dotUnreadListeners.add(receive);
           receive(dotUnread);

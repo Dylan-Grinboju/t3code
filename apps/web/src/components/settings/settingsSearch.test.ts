@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { mSource, type Msg } from "gt-react";
 
 import {
@@ -43,6 +43,20 @@ const ITEMS: ReadonlyArray<SettingsSearchItem> = [
 ];
 
 describe("searchSettings", () => {
+  it("only shows the ChatGPT Dot opt-in when the desktop bridge supports it", () => {
+    try {
+      vi.stubGlobal("window", { desktopBridge: {} });
+      expect(searchSettings("ChatGPT Dot")).toEqual([]);
+      vi.stubGlobal("window", { desktopBridge: { watchDot: vi.fn() } });
+      expect(searchSettings("ChatGPT Dot")[0]).toMatchObject({
+        id: "fork-chatgpt-dot",
+        to: "/settings/fork",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("matches titles, sections, and remembered setting details", () => {
     expect(searchSettings("slack")[0]).toMatchObject({
       id: "browser-trust-slack-links",

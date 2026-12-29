@@ -1206,6 +1206,7 @@ export interface DesktopDotSession {
 }
 
 export interface DesktopBridge {
+  setDotEnabled?: (enabled: boolean) => void;
   watchDotUnread?: (receive: (unread: boolean) => void) => () => void;
   watchDot?: (receive: (event: DesktopDotEvent | null) => void) => DesktopDotSession;
   isCustomFrontend?: () => boolean;

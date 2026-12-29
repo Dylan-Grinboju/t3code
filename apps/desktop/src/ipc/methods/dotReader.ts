@@ -74,6 +74,7 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
   const switches = yield* Semaphore.make(1);
   const scope = yield* Effect.scope;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const enabled = new WeakSet<Electron.WebFrameMain>();
   let active:
     | {
         view: DotView;
@@ -116,6 +117,17 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
         const sender = event.sender as Electron.WebContents;
         if (sender.isDestroyed() || sender.mainFrame !== event.senderFrame) return;
         const current = active;
+        if (id === null) {
+          if (!open) {
+            enabled.delete(sender.mainFrame);
+            if (current?.frame === sender.mainFrame) yield* Fiber.interrupt(current.fiber);
+            return;
+          }
+          enabled.add(sender.mainFrame);
+        } else if (!enabled.has(sender.mainFrame)) {
+          if (open) sender.mainFrame.send(DOT_SNAPSHOT, id, null);
+          return;
+        }
         if (!open) {
           if (!current || current.view.id !== id || current.frame !== event.senderFrame) return;
           current.view.id = undefined;
