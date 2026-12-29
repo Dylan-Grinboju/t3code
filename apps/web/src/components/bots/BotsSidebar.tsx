@@ -6,7 +6,7 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { type ContextMenuSource } from "@t3tools/contracts/ipc";
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { BotAvatar, BotStatusLabel } from "./BotIdentity";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import { useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 import { readEnvironmentScope } from "../../state/session";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { cn } from "../../lib/utils";
@@ -39,6 +39,21 @@ type BotRowProps = {
   onCancelRename: () => void;
 };
 
+function createDotUnreadStore() {
+  let unread = false;
+  return {
+    read: () => unread,
+    subscribe(notify: () => void) {
+      return (
+        window.desktopBridge?.watchDotUnread?.((value) => {
+          unread = value;
+          notify();
+        }) ?? (() => {})
+      );
+    },
+  };
+}
+
 export function BotsSidebar({
   bots,
   ...rowProps
@@ -46,6 +61,8 @@ export function BotsSidebar({
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const watchDot = window.desktopBridge?.watchDot;
+  const [updates] = useState(createDotUnreadStore);
+  const unread = useSyncExternalStore(updates.subscribe, updates.read);
   if (bots.length === 0 && !watchDot) return null;
   return (
     <nav
@@ -70,6 +87,12 @@ export function BotsSidebar({
         >
           <BotAvatar compact />
           <span className="min-w-0 flex-1 truncate text-xs font-medium">{gt`ChatGPT Dot`}</span>
+          {unread && (
+            <span className="flex shrink-0 items-center gap-1.5 text-2xs text-primary">
+              <span aria-hidden className="size-1.5 rounded-full bg-current" />
+              {gt`New update`}
+            </span>
+          )}
         </Link>
       )}
     </nav>

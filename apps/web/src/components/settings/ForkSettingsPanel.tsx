@@ -73,7 +73,7 @@ const FORK_FEATURES = [
   {
     title: msg("ChatGPT Dot"),
     description: msg(
-      "On a Mac with Apple silicon, open ChatGPT Dot in the sidebar to chat with your primary Dot and load older messages. T3 keeps the connection in memory for an hour after you leave so the chat reopens quickly.",
+      "On a Mac with Apple silicon, T3 stays connected to your primary Dot while the app is open. The sidebar flags new messages without desktop notifications. Chat history stays in memory.",
     ),
   },
   {

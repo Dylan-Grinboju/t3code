@@ -108,13 +108,30 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
 }
 
 let dotReaderId = 0;
+const dotAvailable = ipcRenderer.sendSync(IpcChannels.DOT_AVAILABLE) === true;
+let dotUnread = false;
+const dotUnreadListeners = new Set<(unread: boolean) => void>();
+if (dotAvailable) {
+  ipcRenderer.on(IpcChannels.DOT_UNREAD, (_, unread: boolean) => {
+    dotUnread = unread;
+    for (const listener of dotUnreadListeners) listener(unread);
+  });
+  void ipcRenderer.invoke(IpcChannels.DOT_READER, { id: null, open: true }).catch(() => {});
+}
 
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
 let cachedLocalEnvironmentEnabled: boolean | undefined;
 
 contextBridge.exposeInMainWorld("desktopBridge", {
-  ...(ipcRenderer.sendSync(IpcChannels.DOT_AVAILABLE) === true
+  ...(dotAvailable
     ? {
+        watchDotUnread: (receive: (unread: boolean) => void) => {
+          dotUnreadListeners.add(receive);
+          receive(dotUnread);
+          return () => {
+            dotUnreadListeners.delete(receive);
+          };
+        },
         watchDot: (receive: (snapshot: DesktopDotEvent | null) => void) => {
           const id = String(++dotReaderId);
           const listener = (_: unknown, key: string, snapshot: DesktopDotEvent | null) => {

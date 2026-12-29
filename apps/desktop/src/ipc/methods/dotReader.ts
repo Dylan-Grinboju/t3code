@@ -2,6 +2,7 @@ import {
   DesktopDotEventSchema,
   DesktopDotCommandSchema,
   type DesktopDotCommand,
+  type DesktopDotSnapshot,
 } from "@t3tools/contracts/ipc";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isExecutableFileWithNode } from "@t3tools/shared/shell";
@@ -15,7 +16,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { DesktopCustomFrontend } from "../../app/DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
-import { DOT_AVAILABLE, DOT_COMMAND, DOT_READER, DOT_SNAPSHOT } from "../channels.ts";
+import { DOT_AVAILABLE, DOT_COMMAND, DOT_READER, DOT_SNAPSHOT, DOT_UNREAD } from "../channels.ts";
 
 const decode = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
@@ -28,10 +29,24 @@ const decode = Schema.decodeUnknownEffect(
 
 type HelperCommand = DesktopDotCommand | { type: "resume"; id: string };
 
+type MessagePosition = { id: string; time: string };
+
+function hasNewReply(
+  messages: DesktopDotSnapshot["messages"],
+  previous: MessagePosition | undefined,
+) {
+  const index = messages.findLastIndex((message) => !message.mine);
+  const reply = messages[index];
+  if (!reply || reply.id === previous?.id) return false;
+  if (!previous || Date.parse(reply.time) > Date.parse(previous.time)) return true;
+  const previousIndex = messages.findLastIndex((message) => message.id === previous.id);
+  return previousIndex >= 0 && index > previousIndex;
+}
+
 interface DotView {
   id: string | undefined;
   verified: boolean;
-  expiry?: Fiber.Fiber<void>;
+  initialized: boolean;
 }
 
 const resolveDotHelper = Effect.fn("desktop.resolveDotHelper")(function* () {
@@ -94,7 +109,7 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
   yield* ipc.handle(
     DesktopIpc.makeIpcMethod({
       channel: DOT_READER,
-      payload: Schema.Struct({ id: Schema.String, open: Schema.Boolean }),
+      payload: Schema.Struct({ id: Schema.NullOr(Schema.String), open: Schema.Boolean }),
       result: Schema.Void,
       handler: Effect.fn("desktop.dotReader")(function* ({ id, open }, event) {
         if (!event || frontend.current()) return;
@@ -105,16 +120,16 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
           if (!current || current.view.id !== id || current.frame !== event.senderFrame) return;
           current.view.id = undefined;
           current.view.verified = false;
-          current.view.expiry = yield* Effect.sleep("1 hour").pipe(
-            Effect.andThen(() => Fiber.interrupt(current.fiber)),
-            Effect.forkIn(scope),
-          );
           return;
         }
-        if (current?.view.expiry && current.frame === event.senderFrame) {
-          yield* Fiber.interrupt(current.view.expiry);
-          delete current.view.expiry;
+        if (current && current.frame === event.senderFrame) {
+          if (id === null) return;
           current.view.id = id;
+          if (!current.view.initialized) {
+            current.view.verified = true;
+            return;
+          }
+          current.view.verified = false;
           if (yield* current.write({ type: "resume", id })) return;
           current.view.id = undefined;
         }
@@ -122,7 +137,17 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
         active = undefined;
         if (sender.isDestroyed() || sender.mainFrame !== event.senderFrame) return;
         const frame = sender.mainFrame;
-        const view: DotView = { id, verified: true };
+        const view: DotView = { id: id ?? undefined, verified: id !== null, initialized: false };
+        let unread = false;
+        let latest: MessagePosition | undefined;
+        const setUnread = (value: boolean) => {
+          if (unread === value || frame.detached || frontend.current()) return;
+          unread = value;
+          frame.send(DOT_UNREAD, value);
+        };
+        const onFocus = () => {
+          if (view.verified && view.id !== undefined) setUnread(false);
+        };
         let input: ChildProcessSpawner.ChildProcessHandle["stdin"] | undefined;
         const pending = new Set<DesktopDotCommand["type"]>();
         const write = (command: HelperCommand) => {
@@ -164,8 +189,22 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
                   if (view.id === event.id) view.verified = true;
                   return;
                 }
-                if (event.type === "snapshot") input = child.stdin;
-                else pending.delete(event.type === "sent" ? "send" : "older");
+                if (event.type === "snapshot") {
+                  input = child.stdin;
+                  const last = event.messages.at(-1);
+                  if (view.verified && view.id !== undefined && sender.isFocused()) {
+                    setUnread(false);
+                  } else if (
+                    view.initialized &&
+                    !unread &&
+                    last?.id !== latest?.id &&
+                    hasNewReply(event.messages, latest)
+                  ) {
+                    setUnread(true);
+                  }
+                  latest = last && { id: last.id, time: last.time };
+                  view.initialized = true;
+                } else pending.delete(event.type === "sent" ? "send" : "older");
                 if (
                   view.id !== undefined &&
                   view.verified &&
@@ -184,6 +223,7 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
           Effect.ensuring(
             Effect.sync(() => {
               input = undefined;
+              setUnread(false);
               if (view.id !== undefined && !frame.detached) frame.send(DOT_SNAPSHOT, view.id, null);
             }),
           ),
@@ -199,9 +239,10 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
         const navigating = (details: Electron.WebContentsDidStartNavigationEventParams) => {
           if (details.isMainFrame && !details.isSameDocument) stop();
         };
+        sender.on("focus", onFocus);
         sender.on("did-start-navigation", navigating);
         fiber.addObserver(() => {
-          view.expiry?.interruptUnsafe();
+          sender.off("focus", onFocus);
           sender.off("destroyed", stop);
           sender.off("render-process-gone", stop);
           sender.off("did-start-navigation", navigating);
