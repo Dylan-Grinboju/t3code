@@ -6,6 +6,7 @@ import { render } from "../../../test/render";
 import {
   startMainAppLocationTracking,
   useCloseAppModal,
+  useCloseDot,
   useNavigateToMainApp,
 } from "./mainAppLocation";
 
@@ -13,9 +14,13 @@ const THREAD_PATH = "/environment-one/thread-one";
 
 function ReturnControls() {
   const closeAppModal = useCloseAppModal();
+  const closeDot = useCloseDot();
   const navigateToMainApp = useNavigateToMainApp();
   return (
     <>
+      <button type="button" onClick={() => void closeDot()}>
+        Close Dot
+      </button>
       <button type="button" onClick={() => void closeAppModal()}>
         Close modal
       </button>
@@ -35,6 +40,18 @@ async function settled(router: AnyRouter, navigation: Promise<void>) {
 }
 
 describe("main app return location", () => {
+  it("returns from utility pages to Dot and closes Dot to the previous thread", async () => {
+    await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+    await settled(router, router.navigate({ href: "/dot" }));
+    await settled(router, router.navigate({ href: "/pull-requests" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to app" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/dot"));
+    await userEvent.click(screen.getByRole("button", { name: "Close Dot" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
+  });
+
   it("closes Usage without leaving the current document when the app started with history", async () => {
     await using screen = await render(<ReturnControls />, { router: "/" });
     const router = screen.router!;

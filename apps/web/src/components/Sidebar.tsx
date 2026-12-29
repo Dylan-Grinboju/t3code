@@ -1132,7 +1132,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const rangeSelectTo = useThreadSelectionStore((s) => s.rangeSelectTo);
   const acknowledgeWoke = useMarkThreadVisited();
   // A Settings or Usage modal keeps the thread behind it current.
-  const routeTarget = useShownThreadRouteTarget().shownTarget;
+  const { shownTarget: routeTarget, showDot } = useShownThreadRouteTarget();
   // Read matches, not location, so this agrees with the params routeTarget reads.
   const routeUtilityPathname = useMatches({
     select: (matches) =>
@@ -1284,9 +1284,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeRowThreadKey ??
     (routeTarget?.kind === "draft"
       ? `draft:${routeTarget.draftId}`
-      : routeUtilityPathname === null
-        ? null
-        : `page:${routeUtilityPathname}`);
+      : showDot
+        ? "page:/dot"
+        : routeUtilityPathname === null
+          ? null
+          : `page:${routeUtilityPathname}`);
 
   // History, the palette and links can open a thread the scope hides or the list
   // scrolled away; a remount starts at the top, so each mount scrolls to the open

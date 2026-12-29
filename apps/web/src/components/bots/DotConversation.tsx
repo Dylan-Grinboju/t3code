@@ -18,7 +18,7 @@ import { ContextChip, ContextChipAction, ContextChipLabel } from "../ContextChip
 import { AssistantSelectionToolbar } from "../chat/AssistantSelectionToolbar";
 import { MessageCopyButton } from "../chat/MessageCopyButton";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { useNavigateToMainApp } from "../sidebar/mainAppLocation";
+import { useCloseDot } from "../sidebar/mainAppLocation";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { Textarea } from "../ui/textarea";
@@ -134,17 +134,32 @@ function createConversation(watch: WatchDot) {
   };
 }
 
-export function DotConversation() {
+export function DotConversation({ background = false }: { background?: boolean }) {
   const watch = window.desktopBridge?.watchDot;
   const [attempt, setAttempt] = useState(0);
   return (
-    watch && <DotPage key={attempt} watch={watch} reconnect={() => setAttempt((n) => n + 1)} />
+    watch && (
+      <DotPage
+        key={attempt}
+        background={background}
+        watch={watch}
+        reconnect={() => setAttempt((n) => n + 1)}
+      />
+    )
   );
 }
 
-function DotPage({ watch, reconnect }: { watch: WatchDot; reconnect: () => void }) {
+function DotPage({
+  watch,
+  reconnect,
+  background,
+}: {
+  watch: WatchDot;
+  reconnect: () => void;
+  background: boolean;
+}) {
   const gt = useGT();
-  const navigateBack = useNavigateToMainApp();
+  const navigateBack = useCloseDot();
   const [conversation] = useState(() => createConversation(watch));
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -157,7 +172,7 @@ function DotPage({ watch, reconnect }: { watch: WatchDot; reconnect: () => void 
   const sending = sent === "pending";
   const canSend = !sending && (draft.trim().length > 0 || quotes.length > 0);
   return (
-    <SidebarInset className="h-dvh min-h-0 overflow-hidden">
+    <SidebarInset inert={background} className="h-dvh min-h-0 overflow-hidden">
       <WorkspacePageHeader electron={isElectron}>
         <BotAvatar compact />
         <h1 className="min-w-0 truncate text-sm font-medium" dir="auto">
@@ -197,7 +212,7 @@ function DotPage({ watch, reconnect }: { watch: WatchDot; reconnect: () => void 
         </div>
       ) : (
         <>
-          {!sending && (
+          {!sending && !background && (
             <AssistantSelectionToolbar
               viewport={viewport}
               isWorking={false}

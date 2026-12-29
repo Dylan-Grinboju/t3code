@@ -215,6 +215,33 @@ describe("SidebarUpdatePill install", () => {
   });
 });
 
+it("keeps Usage and Settings when switching from a thread to Dot and shows Back on utility pages", async () => {
+  await page.viewport(1280, 800);
+  setup(null);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar>
+        <SidebarChromeFooter isElectron />
+      </Sidebar>
+    </SidebarProvider>,
+    { router: "/environment-one/thread-one" },
+  );
+  const router = screen.router!;
+  const usage = screen.getByRole("button", { name: /^Usage/ });
+  const settings = screen.getByRole("button", { name: "Settings" });
+  const back = screen.getByRole("button", { name: "Back", exact: true });
+  await expect.element(usage).toBeVisible();
+  await expect.element(settings).toBeVisible();
+  await router.navigate({ href: "/dot" });
+  await expect.element(back).not.toBeInTheDocument();
+  await expect.element(settings).toBeVisible();
+  await usage.click();
+  expect(router.state.location.pathname).toBe("/usage");
+  await router.navigate({ href: "/pull-requests" });
+  await expect.element(back).toBeVisible();
+  await expect.element(usage).not.toBeInTheDocument();
+});
+
 describe("SidebarChromeFooter at the narrowest sidebar", () => {
   it.each([
     ["one update button", "up-to-date", 6],
