@@ -15,7 +15,8 @@ import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { ThreadRenameInput } from "../sidebar/SidebarThreadRow";
 import { Kbd } from "../ui/kbd";
 import { botStatus } from "./botPresentation";
-import { DotConversation } from "./DotConversation";
+import { Link } from "@tanstack/react-router";
+import { useSidebarMobile } from "../ui/sidebar";
 
 const botRowClassName =
   "group flex w-full items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-left hover:bg-sidebar-row-hover focus-visible:outline-2 focus-visible:outline-ring motion-safe:transition-colors";
@@ -43,6 +44,7 @@ export function BotsSidebar({
   ...rowProps
 }: BotRowProps & { bots: ReadonlyArray<EnvironmentThreadShell> }) {
   const gt = useGT();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const watchDot = window.desktopBridge?.watchDot;
   if (bots.length === 0 && !watchDot) return null;
   return (
@@ -50,7 +52,19 @@ export function BotsSidebar({
       aria-label={gt`Bots`}
       className="max-h-[30vh] shrink-0 overflow-y-auto border-b border-sidebar-border pb-2"
     >
-      {watchDot && <DotConversation watchDot={watchDot} className={botRowClassName} />}
+      {watchDot && (
+        <Link
+          to="/dot"
+          className={botRowClassName}
+          activeProps={{ className: "border-primary/15 bg-sidebar-row-active shadow-xs" }}
+          onClick={() => {
+            if (isMobile) setOpenMobile(false);
+          }}
+        >
+          <BotAvatar compact />
+          <span className="min-w-0 flex-1 truncate text-xs font-medium">{gt`ChatGPT Dot`}</span>
+        </Link>
+      )}
       {bots.map((bot) => (
         <BotRow
           key={scopedThreadKey(scopeThreadRef(bot.environmentId, bot.id))}

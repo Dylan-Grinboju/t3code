@@ -1168,7 +1168,18 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopDotCommandSchema = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("send"),
+    text: Schema.String.check(Schema.isPattern(/\S/)),
+  }),
+  Schema.Struct({ type: Schema.Literal("older") }),
+]);
+export type DesktopDotCommand = typeof DesktopDotCommandSchema.Type;
+
 export const DesktopDotSnapshotSchema = Schema.Struct({
+  type: Schema.Literal("snapshot"),
+  hasOlder: Schema.Boolean,
   name: Schema.String,
   connected: Schema.Boolean,
   messages: Schema.Array(
@@ -1178,12 +1189,24 @@ export const DesktopDotSnapshotSchema = Schema.Struct({
       time: Schema.String,
       text: Schema.String,
     }),
-  ).check(Schema.isMaxLength(20)),
+  ),
 });
 export type DesktopDotSnapshot = typeof DesktopDotSnapshotSchema.Type;
 
+export const DesktopDotEventSchema = Schema.Union([
+  DesktopDotSnapshotSchema,
+  Schema.Struct({ type: Schema.Literals(["sent", "older"]), ok: Schema.Boolean }),
+]);
+export type DesktopDotEvent = typeof DesktopDotEventSchema.Type;
+
+export interface DesktopDotSession {
+  close: () => void;
+  send: (text: string) => Promise<void>;
+  loadOlder: () => Promise<void>;
+}
+
 export interface DesktopBridge {
-  watchDot?: (receive: (snapshot: DesktopDotSnapshot | null) => void) => () => void;
+  watchDot?: (receive: (event: DesktopDotEvent | null) => void) => DesktopDotSession;
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
   chooseCustomFrontend?: () => Promise<void>;

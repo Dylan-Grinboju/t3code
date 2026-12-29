@@ -1,5 +1,6 @@
 import type {
-  DesktopDotSnapshot,
+  DesktopDotCommand,
+  DesktopDotEvent,
   DesktopBridge,
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
@@ -114,18 +115,30 @@ let cachedLocalEnvironmentEnabled: boolean | undefined;
 contextBridge.exposeInMainWorld("desktopBridge", {
   ...(ipcRenderer.sendSync(IpcChannels.DOT_AVAILABLE) === true
     ? {
-        watchDot: (receive: (snapshot: DesktopDotSnapshot | null) => void) => {
+        watchDot: (receive: (snapshot: DesktopDotEvent | null) => void) => {
           const id = String(++dotReaderId);
-          const listener = (_: unknown, key: string, snapshot: DesktopDotSnapshot | null) => {
+          const listener = (_: unknown, key: string, snapshot: DesktopDotEvent | null) => {
             if (id === key) receive(snapshot);
           };
           ipcRenderer.on(IpcChannels.DOT_SNAPSHOT, listener);
           void ipcRenderer
             .invoke(IpcChannels.DOT_READER, { id, open: true })
             .catch(() => receive(null));
-          return () => {
-            ipcRenderer.removeListener(IpcChannels.DOT_SNAPSHOT, listener);
-            void ipcRenderer.invoke(IpcChannels.DOT_READER, { id, open: false }).catch(() => {});
+          let closed = false;
+          const dispatch = async (command: DesktopDotCommand) => {
+            if (closed || !(await ipcRenderer.invoke(IpcChannels.DOT_COMMAND, { id, command }))) {
+              throw new Error("Dot command unavailable");
+            }
+          };
+          return {
+            send: (text: string) => dispatch({ type: "send", text }),
+            loadOlder: () => dispatch({ type: "older" }),
+            close: () => {
+              if (closed) return;
+              closed = true;
+              ipcRenderer.removeListener(IpcChannels.DOT_SNAPSHOT, listener);
+              void ipcRenderer.invoke(IpcChannels.DOT_READER, { id, open: false }).catch(() => {});
+            },
           };
         },
       }

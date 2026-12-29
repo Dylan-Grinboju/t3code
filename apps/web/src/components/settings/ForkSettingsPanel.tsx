@@ -73,7 +73,7 @@ const FORK_FEATURES = [
   {
     title: msg("ChatGPT Dot"),
     description: msg(
-      "With the local Dot reader enabled on desktop, open ChatGPT Dot in the Bots sidebar to read recent messages. Updates stop when you close the view.",
+      "On desktop, open ChatGPT Dot in the Bots sidebar to chat with your primary Dot and load older messages. Live updates stop when you leave the conversation.",
     ),
   },
   {

@@ -177,3 +177,4 @@ export const CHOOSE_CUSTOM_FRONTEND_CHANNEL = "desktop:choose-custom-frontend";
 export const DOT_AVAILABLE = "desktop:dot-available";
 export const DOT_READER = "desktop:dot-reader";
 export const DOT_SNAPSHOT = "desktop:dot-snapshot";
+export const DOT_COMMAND = "desktop:dot-command";
