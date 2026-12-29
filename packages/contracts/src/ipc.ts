@@ -1168,7 +1168,22 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopDotSnapshotSchema = Schema.Struct({
+  name: Schema.String,
+  connected: Schema.Boolean,
+  messages: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      mine: Schema.Boolean,
+      time: Schema.String,
+      text: Schema.String,
+    }),
+  ).check(Schema.isMaxLength(20)),
+});
+export type DesktopDotSnapshot = typeof DesktopDotSnapshotSchema.Type;
+
 export interface DesktopBridge {
+  watchDot?: (receive: (snapshot: DesktopDotSnapshot | null) => void) => () => void;
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
   chooseCustomFrontend?: () => Promise<void>;

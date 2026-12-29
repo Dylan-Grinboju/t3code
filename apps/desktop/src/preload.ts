@@ -1,4 +1,5 @@
 import type {
+  DesktopDotSnapshot,
   DesktopBridge,
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
@@ -105,10 +106,30 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
   return result as Awaited<ReturnType<DesktopBridge["ensureSshEnvironment"]>>;
 }
 
+let dotReaderId = 0;
+
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
 let cachedLocalEnvironmentEnabled: boolean | undefined;
 
 contextBridge.exposeInMainWorld("desktopBridge", {
+  ...(ipcRenderer.sendSync(IpcChannels.DOT_AVAILABLE) === true
+    ? {
+        watchDot: (receive: (snapshot: DesktopDotSnapshot | null) => void) => {
+          const id = String(++dotReaderId);
+          const listener = (_: unknown, key: string, snapshot: DesktopDotSnapshot | null) => {
+            if (id === key) receive(snapshot);
+          };
+          ipcRenderer.on(IpcChannels.DOT_SNAPSHOT, listener);
+          void ipcRenderer
+            .invoke(IpcChannels.DOT_READER, { id, open: true })
+            .catch(() => receive(null));
+          return () => {
+            ipcRenderer.removeListener(IpcChannels.DOT_SNAPSHOT, listener);
+            void ipcRenderer.invoke(IpcChannels.DOT_READER, { id, open: false }).catch(() => {});
+          };
+        },
+      }
+    : {}),
   connectConfig: __T3CODE_BUILD_CONNECT_CONFIG__,
   isCustomFrontend: () => ipcRenderer.sendSync(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL) === true,
   restoreBundledFrontend: () => ipcRenderer.invoke(IpcChannels.RESTORE_BUNDLED_FRONTEND_CHANNEL),

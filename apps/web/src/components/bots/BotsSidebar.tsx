@@ -15,6 +15,10 @@ import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { ThreadRenameInput } from "../sidebar/SidebarThreadRow";
 import { Kbd } from "../ui/kbd";
 import { botStatus } from "./botPresentation";
+import { DotConversation } from "./DotConversation";
+
+const botRowClassName =
+  "group flex w-full items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-left hover:bg-sidebar-row-hover focus-visible:outline-2 focus-visible:outline-ring motion-safe:transition-colors";
 
 type BotRowProps = {
   activeKey: string | null;
@@ -39,12 +43,14 @@ export function BotsSidebar({
   ...rowProps
 }: BotRowProps & { bots: ReadonlyArray<EnvironmentThreadShell> }) {
   const gt = useGT();
-  if (bots.length === 0) return null;
+  const watchDot = window.desktopBridge?.watchDot;
+  if (bots.length === 0 && !watchDot) return null;
   return (
     <nav
       aria-label={gt`Bots`}
       className="max-h-[30vh] shrink-0 overflow-y-auto border-b border-sidebar-border pb-2"
     >
+      {watchDot && <DotConversation watchDot={watchDot} className={botRowClassName} />}
       {bots.map((bot) => (
         <BotRow
           key={scopedThreadKey(scopeThreadRef(bot.environmentId, bot.id))}
@@ -67,7 +73,7 @@ function BotRow({ bot, ...props }: BotRowProps & { bot: EnvironmentThreadShell }
   });
   const jumpLabel = props.jumpLabelByKey?.get(key) ?? null;
   const className = cn(
-    "group flex w-full items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-left hover:bg-sidebar-row-hover focus-visible:outline-2 focus-visible:outline-ring motion-safe:transition-colors",
+    botRowClassName,
     props.activeKey === key && "border-primary/15 bg-sidebar-row-active shadow-xs",
   );
   const handleContextMenu = (event: ReactMouseEvent) => {
