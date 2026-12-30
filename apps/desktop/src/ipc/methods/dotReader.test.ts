@@ -16,6 +16,7 @@ import { expect, vi } from "vite-plus/test";
 import { DesktopCustomFrontend } from "../../app/DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopConfig from "../../app/DesktopConfig.ts";
+import * as ElectronPowerMonitor from "../../electron/ElectronPowerMonitor.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
 import { DOT_AVAILABLE, DOT_COMMAND, DOT_READER, DOT_SNAPSHOT, DOT_UNREAD } from "../channels.ts";
 import { installDotReader } from "./dotReader.ts";
@@ -31,6 +32,7 @@ const setup = Effect.fn("test.dotReader")(function* ({
   const events = yield* Queue.unbounded<unknown[]>();
   const output = yield* Queue.unbounded<string>();
   const writes: string[] = [];
+  const powerEvents = new Map<string, () => void>();
   const frontend = vi.fn<typeof DesktopCustomFrontend.Service.current>(() => undefined);
   const frame = { detached: false, send: (...args: unknown[]) => Queue.offerUnsafe(events, args) };
   const sender = {
@@ -67,6 +69,10 @@ const setup = Effect.fn("test.dotReader")(function* ({
     Effect.provideService(HostProcess.Environment, override ? { T3_DOT_HELPER: override } : {}),
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     Effect.provide([
+      Layer.succeed(ElectronPowerMonitor.ElectronPowerMonitor, {
+        ...ElectronPowerMonitor.make,
+        onSimpleEvent: (name, listener) => Effect.sync(() => powerEvents.set(name, listener)),
+      }),
       DesktopEnvironment.layer({
         dirname: "/repo/apps/desktop/dist-electron",
         homeDirectory: "/home",
@@ -108,6 +114,7 @@ const setup = Effect.fn("test.dotReader")(function* ({
     return event.returnValue;
   };
   return {
+    powerEvents,
     handlers,
     sender,
     frontend,
@@ -205,7 +212,7 @@ it.effect(
   "keeps a single background reader and only reports new incoming messages until verified",
   () =>
     Effect.gen(function* () {
-      const { call, receive, emit, commands, writes, sender, events } = yield* setup({
+      const { call, receive, emit, commands, writes, sender, events, powerEvents } = yield* setup({
         override: "/dot",
       });
       const message = (id: number, mine = false) => ({
@@ -235,6 +242,7 @@ it.effect(
       assert.deepEqual(yield* Queue.take(events), [DOT_SNAPSHOT, "a", snapshot]);
       yield* call(DOT_READER, { id: "a", open: false });
       yield* TestClock.adjust("12 hours");
+      powerEvents.get("resume")!();
       expect(sender.off).not.toHaveBeenCalled();
       yield* emit({ ...snapshot, messages: [message(2), message(5)] });
       assert.deepEqual(yield* Queue.take(events), [DOT_UNREAD, true]);
@@ -247,10 +255,7 @@ it.effect(
       assert.deepEqual(commands, ["/dot"]);
       assert.deepEqual(
         writes.map((line) => JSON.parse(line)),
-        [
-          { type: "resume", id: "a" },
-          { type: "resume", id: "b" },
-        ],
+        [{ type: "resume", id: "a" }, { type: "wake" }, { type: "resume", id: "b" }],
       );
     }),
 );

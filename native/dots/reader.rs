@@ -1,5 +1,8 @@
 use crate::dot::live::{Offsets, Subscription, Update};
-use crate::dot::transport::{Attachment, Client, Message, Profile, UploadedImage, MAX_IMAGES};
+use crate::dot::transport::{
+    Attachment, Client, LoginChanged, Message, Profile, ResponseError, RoomUnavailable,
+    UploadedImage, MAX_IMAGES,
+};
 use crate::{
     AppServerTarget, Arg0DispatchPaths, CloudConfigBundleLoader, ConfigBuilder, EmbeddedStorage,
     EnvironmentManager, LoaderOverrides,
@@ -54,6 +57,7 @@ enum Command {
         images: Vec<Image>,
     },
     Older,
+    Wake,
     Resume {
         id: String,
     },
@@ -112,6 +116,13 @@ struct History {
 }
 
 impl History {
+    fn latest(&self) -> Option<chrono::DateTime<chrono::Utc>> {
+        self.messages
+            .values()
+            .map(|message| message.created_at)
+            .max()
+    }
+
     fn merge(&mut self, items: impl IntoIterator<Item = Message>) {
         for message in items {
             if self
@@ -305,13 +316,24 @@ async fn listen(
     let mut fetching = None;
     loop {
         if refresh && fetching.is_none() {
-            fetching = Some(Box::pin(client.snapshot(&profile, since.take())));
+            fetching = Some(Box::pin(client.snapshot(&profile, since)));
             refresh = false;
         }
         tokio::select! {
             result = async { fetching.as_mut().unwrap().await }, if fetching.is_some() => {
                 fetching = None;
-                let snapshot = result?;
+                let snapshot = match result {
+                    Ok(snapshot) => snapshot,
+                    Err(error) if error.is::<LoginChanged>() || error.is::<RoomUnavailable>()
+                        || error.downcast_ref::<ResponseError>().is_some_and(|e| e.0.is_client_error()) => return Err(error),
+                    Err(_) => {
+                        client.check_login().await?;
+                        continue;
+                    }
+                };
+                if !refresh {
+                    since = None;
+                }
                 anyhow::ensure!(snapshot.viewer == history.viewer && snapshot.dot_member == history.member);
                 history.merge(snapshot.page.items);
                 history.publish(&profile, connected)?;
@@ -325,10 +347,22 @@ async fn listen(
                         ("sent", history.send(client,room,text,images).await.is_ok())
                     }
                     Command::Older => ("older",history.older(client,room).await.is_ok()),
+                    Command::Wake => {
+                        client.check_login().await?;
+                        subscription = Subscription::start(client.clone(), room.clone(), Offsets::default());
+                        connected = false;
+                        fetching = None;
+                        refresh = false;
+                        since = since.or_else(|| history.latest());
+                        history.publish(&profile, connected)?;
+                        continue;
+                    }
                     Command::Resume { id } => {
                         client.check_login().await?;
                         emit(json!({"type":"resumed","id":id}))?;
                         history.publish(&profile, connected)?;
+                        since = since.or_else(|| history.latest());
+                        refresh = true;
                         continue;
                     }
                 };
@@ -347,7 +381,7 @@ async fn listen(
                             connected = true;
                             publish = true;
                             if gap {
-                                if let Some(last) = history.messages.values().map(|m| m.created_at).max() {
+                                if let Some(last) = history.latest() {
                                     since = Some(since.map_or(last, |at| at.min(last)));
                                 }
                             }

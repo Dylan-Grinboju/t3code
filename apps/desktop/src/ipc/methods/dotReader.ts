@@ -15,6 +15,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { DesktopCustomFrontend } from "../../app/DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
+import * as ElectronPowerMonitor from "../../electron/ElectronPowerMonitor.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
 import { DOT_AVAILABLE, DOT_COMMAND, DOT_READER, DOT_SNAPSHOT, DOT_UNREAD } from "../channels.ts";
 
@@ -27,7 +28,7 @@ const decode = Schema.decodeUnknownEffect(
   ),
 );
 
-type HelperCommand = DesktopDotCommand | { type: "resume"; id: string };
+type HelperCommand = DesktopDotCommand | { type: "resume"; id: string } | { type: "wake" };
 
 type MessagePosition = { id: string; time: string };
 
@@ -83,6 +84,11 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
         write: (command: HelperCommand) => Effect.Effect<boolean>;
       }
     | undefined;
+  const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
+  const runFork = Effect.runForkWith(yield* Effect.context<never>());
+  yield* powerMonitor.onSimpleEvent("resume", () => {
+    if (active) runFork(switches.withPermits(1)(active.write({ type: "wake" })));
+  });
   yield* ipc.handle(
     DesktopIpc.makeIpcMethod({
       channel: DOT_COMMAND,
@@ -164,7 +170,7 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
         const pending = new Set<DesktopDotCommand["type"]>();
         const write = (command: HelperCommand) => {
           if (!input) return Effect.succeed(false);
-          if (command.type !== "resume") {
+          if (command.type === "send" || command.type === "older") {
             if (pending.has(command.type)) return Effect.succeed(false);
             pending.add(command.type);
           }
@@ -175,7 +181,8 @@ export const installDotReader = Effect.fn("desktop.installDotReader")(function* 
             Effect.match({
               onSuccess: () => true,
               onFailure: () => {
-                if (command.type !== "resume") pending.delete(command.type);
+                if (command.type === "send" || command.type === "older")
+                  pending.delete(command.type);
                 return false;
               },
             }),
