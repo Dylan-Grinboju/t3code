@@ -1,4 +1,3 @@
-import { installDotReader } from "./methods/dotReader.ts";
 import { copyFile, removeStaleCopies } from "./methods/copyFile.ts";
 import { startFileDrag } from "./methods/fileDrag.ts";
 import * as Effect from "effect/Effect";
@@ -117,7 +116,6 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* installNotificationBadge();
   yield* PreviewIpc.installPreviewEventForwarding();
 
-  yield* installDotReader();
   yield* ipc.handle(AppActivationIpc.setReady);
   yield* ipc.handle(AppActivationIpc.complete);
   yield* ipc.handle(WebLinksIpc.setReady);

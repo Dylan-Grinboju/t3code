@@ -102,7 +102,6 @@ import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import { Link } from "@tanstack/react-router";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
-import { ThreadContextChip } from "./ThreadContextChip";
 import { MarkdownThreadLink, threadLinkOrigins } from "./chat/MarkdownThreadLink";
 import { artifactTemplateFromHastProperties } from "@t3tools/shared/codexArtifactTemplates";
 import {
@@ -280,7 +279,6 @@ const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
 
 interface ChatMarkdownProps {
   renderInsights?: boolean;
-  privateLinks?: boolean;
   speechOffsets?: boolean;
   previewMarkdownFences?: boolean;
   /** Compact markdown transforms remove blocks before rendering inside a label. */
@@ -783,7 +781,6 @@ function useChatMarkdownState(
     onImageExpand,
     renderContextReference,
     headingLevelOffset = 0,
-    privateLinks = false,
     sourceControlContent = false,
     sourceControlMediaRepository,
   }: ChatMarkdownProps,
@@ -954,7 +951,6 @@ function useChatMarkdownState(
         : null;
   // Only text naming a standalone tracker asks for its bindings, whose read probes the tracker.
   const hasStandaloneIssueLink =
-    !privateLinks &&
     issuesEnabled &&
     environmentId !== null &&
     (resolvedStreamingBlocks !== null
@@ -1387,7 +1383,6 @@ function useChatMarkdownState(
     environmentId,
     expandMedia,
     fileLinkChip,
-    privateLinks,
     sourceControlContent,
     sourceControlMediaRepository,
     renderContextReference,
@@ -1659,7 +1654,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
       issuesEnabled,
       updateThreadPullRequestLink,
       fileLinkChip,
-      privateLinks,
       renderContextReference,
       windowsDrivePaths,
     } = use(ChatMarkdownRendererContext);
@@ -1682,19 +1676,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
       // An autolink's text is its own URL, which is no label.
       const label =
         written && parseChatThreadLinkHref(written, environmentId) === null ? written : null;
-      if (privateLinks && threadLink.environmentId) {
-        return (
-          <ThreadContextChip
-            record={{
-              environmentId: threadLink.environmentId,
-              threadId: threadLink.threadId,
-              title: label ?? gt`Thread`,
-            }}
-            projectId={null}
-            preload={false}
-          />
-        );
-      }
       return environmentId ? (
         <MarkdownThreadLink
           environmentId={environmentId}
@@ -1821,14 +1802,13 @@ const CHAT_MARKDOWN_COMPONENTS = {
         if (!trigger) return;
         const api = readLocalApi();
         if (!api) return;
-        const threadLinkAction =
-          !canOperateHost || privateLinks
-            ? undefined
-            : linkedThreadPullRequestFor(href) !== null
-              ? "unlink-from-thread"
-              : resolveThreadPullRequest(href) === null
-                ? undefined
-                : "link-to-thread";
+        const threadLinkAction = !canOperateHost
+          ? undefined
+          : linkedThreadPullRequestFor(href) !== null
+            ? "unlink-from-thread"
+            : resolveThreadPullRequest(href) === null
+              ? undefined
+              : "link-to-thread";
         void showExternalLinkContextMenu({
           href,
           canOpenInPreview,
@@ -1906,7 +1886,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
             }
             if (
               href &&
-              !privateLinks &&
               faviconHost !== null &&
               mediaKindFromPath(href) !== null &&
               mediaKindFromPath(href) !== "audio" &&
@@ -1927,23 +1906,14 @@ const CHAT_MARKDOWN_COMPONENTS = {
               );
               return;
             }
-            if (!href) return;
             if (
-              (!privateLinks || threadRef !== undefined) &&
-              (openChangeRequestLink(event, href, undefined, environmentId ?? undefined) ||
-                openIssueLink(event, href, environmentId ?? undefined, issueTrackers))
+              !href ||
+              openChangeRequestLink(event, href, undefined, environmentId ?? undefined) ||
+              openIssueLink(event, href, environmentId ?? undefined, issueTrackers)
             ) {
               return;
             }
             if (event.defaultPrevented) return;
-            if (privateLinks) {
-              event.preventDefault();
-              event.stopPropagation();
-              void openDeferredMarkdownLink(href, { event }).catch(() => {
-                toastManager.add({ type: "error", title: gt`Unable to open in browser` });
-              });
-              return;
-            }
             if (
               resolveLinkTarget({
                 url: href,
@@ -1992,11 +1962,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
           onKeyDown={handleContextMenu}
         >
           {faviconHost && hasText && !isPullRequestAutolink ? (
-            <MarkdownExternalLinkContent
-              host={faviconHost}
-              localOnly={privateLinks}
-              plainText={plainHastText(node)}
-            >
+            <MarkdownExternalLinkContent host={faviconHost} plainText={plainHastText(node)}>
               {linkChildren}
             </MarkdownExternalLinkContent>
           ) : (
@@ -2007,7 +1973,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
       if (!faviconHost || !href) {
         return link;
       }
-      if (privateLinks) return <SharedTooltipTrigger render={link} label={href} />;
       if (pullRequestPreviewTarget !== null) {
         return (
           <PullRequestLinkPreview

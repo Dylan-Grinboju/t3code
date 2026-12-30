@@ -2960,24 +2960,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   arch?: typeof BuildArch.Type,
   officeUnpack: readonly string[] = [],
 ) {
-  const root = yield* RepoRoot;
-  const paths = yield* Path.Path;
-  const dotResources =
-    platform === "mac" && arch === "arm64" && !isDesktopPreviewVersion(version)
-      ? [
-          { from: paths.join(root, "native/dots/target/release/t3-dot"), to: "bin/t3-dot" },
-          {
-            from: paths.join(root, "native/dots/target/build/LICENSE"),
-            to: "licenses/t3-dot/LICENSE",
-          },
-          {
-            from: paths.join(root, "native/dots/target/build/NOTICE"),
-            to: "licenses/t3-dot/NOTICE",
-          },
-        ]
-      : [];
   const buildConfig: Record<string, unknown> = {
-    afterPack: paths.join(root, "scripts/prepare-server-compile-cache.cjs"),
+    afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
     artifactName: "T3-Code-${version}-${arch}.${ext}",
@@ -3014,7 +2998,6 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         }),
     extraResources: [
       ...DESKTOP_EXTRA_RESOURCES,
-      ...dotResources,
       ...(platform === "linux" ? LINUX_CAPTURE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_BROWSER_SECRET_EXTRA_RESOURCES : []),
       ...(platform === "mac" ? MAC_APPLE_SPEECH_EXTRA_RESOURCES : []),

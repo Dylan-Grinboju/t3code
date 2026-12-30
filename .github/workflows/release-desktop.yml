@@ -143,7 +143,7 @@ jobs:
     runs-on: ${{ inputs.runner }}
     # Windows waits for the Linux CLI archive inside its own budget (see
     # "Wait for Linux CLI archive"), so it gets that wait on top of the usual 30.
-    timeout-minutes: ${{ (inputs.platform == 'win' || inputs.fork_mac_identity != '') && 70 || 30 }}
+    timeout-minutes: ${{ inputs.platform == 'win' && 70 || 30 }}
     outputs:
       windows_signed: ${{ steps.build_desktop.outputs.windows_signed }}
     env:
@@ -695,11 +695,6 @@ jobs:
           name: cli-linux-${{ inputs.arch }}
           path: wsl-runtime
           github-token: ${{ github.token }}
-
-      - name: Build the ChatGPT Dot helper
-        if: inputs.platform == 'mac' && inputs.arch == 'arm64' && inputs.fork_mac_identity != '' && !inputs.untrusted_bundle
-        shell: bash
-        run: bash native/dots/build.sh --release
 
       - name: Import the fork's Mac signing identity
         if: inputs.platform == 'mac' && inputs.fork_mac_identity != '' && !inputs.untrusted_bundle

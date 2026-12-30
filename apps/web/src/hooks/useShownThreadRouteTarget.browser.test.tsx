@@ -12,12 +12,10 @@ import { act, render } from "../../test/render";
 import { useShownThreadRouteTarget } from "./useShownThreadRouteTarget";
 
 function ShownThread() {
-  const { shownTarget, showDot } = useShownThreadRouteTarget();
+  const { shownTarget } = useShownThreadRouteTarget();
   const label =
     shownTarget === null
-      ? showDot
-        ? "dot"
-        : "none"
+      ? "none"
       : shownTarget.kind === "server"
         ? shownTarget.threadRef.threadId
         : shownTarget.draftId;
@@ -40,7 +38,6 @@ function createAppRouter(initialPath: string) {
     getParentRoute: () => settingsRoute,
     path: "general",
   });
-  const dotRoute = createRoute({ getParentRoute: () => rootRoute, path: "dot" });
   const usageRoute = createRoute({ getParentRoute: () => rootRoute, path: "usage" });
   const newRoute = createRoute({ getParentRoute: () => rootRoute, path: "new" });
   return createRouter({
@@ -48,7 +45,6 @@ function createAppRouter(initialPath: string) {
       threadRoute,
       settingsRoute.addChildren([settingsGeneralRoute]),
       usageRoute,
-      dotRoute,
       newRoute,
     ]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
@@ -72,13 +68,6 @@ describe("useShownThreadRouteTarget", () => {
 
     await act(() => router.navigate({ href: "/env-1/thread-b" }));
     await expect.element(shown).toHaveTextContent("thread-b");
-
-    await act(() => router.navigate({ to: "/dot" }));
-    await expect.element(shown).toHaveTextContent("dot");
-    await act(() => router.navigate({ to: "/usage" }));
-    await expect.element(shown).toHaveTextContent("dot");
-    await act(() => router.navigate({ to: "/settings/general" }));
-    await expect.element(shown).toHaveTextContent("dot");
 
     await act(() => router.navigate({ to: "/new" }));
     await expect.element(shown).toHaveTextContent("none");

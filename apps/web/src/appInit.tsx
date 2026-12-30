@@ -32,7 +32,6 @@ import { startSubagentThreadTabs } from "./lib/threadTabs";
 import { startPanelAlwaysFullScreen } from "./lib/forkPanelTabs";
 import { startTabHistory } from "./lib/forkTabHistory";
 import { startPanelTabSize } from "./lib/forkPanelTabSize";
-import { DOT_ENABLED_KEY, readDotEnabled } from "./hooks/useDotEnabled";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { resolveServerBackedAppDisplayName, resolveWindowTitle } from "./branding.logic";
@@ -295,12 +294,6 @@ export function startAppServices(): AppRouter {
   const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
 
   if (isElectron) {
-    const setDotEnabled = window.desktopBridge?.setDotEnabled;
-    if (setDotEnabled) {
-      const syncDot = () => setDotEnabled(readDotEnabled());
-      subscribeLocalStorageKey(DOT_ENABLED_KEY, syncDot);
-      syncDot();
-    }
     syncDocumentElectronPlatformClasses(navigator.platform);
     syncDocumentWindowControlsOverlayClass();
   }

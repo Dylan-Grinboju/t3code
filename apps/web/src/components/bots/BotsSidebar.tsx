@@ -1,4 +1,3 @@
-import { useDotEnabled } from "../../hooks/useDotEnabled";
 import { useGT } from "gt-react";
 import { PinIcon } from "lucide-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -7,7 +6,7 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { type ContextMenuSource } from "@t3tools/contracts/ipc";
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { BotAvatar, BotStatusLabel } from "./BotIdentity";
-import { useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 import { readEnvironmentScope } from "../../state/session";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { cn } from "../../lib/utils";
@@ -16,11 +15,6 @@ import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { ThreadRenameInput } from "../sidebar/SidebarThreadRow";
 import { Kbd } from "../ui/kbd";
 import { botStatus } from "./botPresentation";
-import { Link } from "@tanstack/react-router";
-import { useSidebarMobile } from "../ui/sidebar";
-
-const botRowClassName =
-  "group flex w-full items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-left hover:bg-sidebar-row-hover focus-visible:outline-2 focus-visible:outline-ring motion-safe:transition-colors";
 
 type BotRowProps = {
   activeKey: string | null;
@@ -40,31 +34,12 @@ type BotRowProps = {
   onCancelRename: () => void;
 };
 
-function createDotUnreadStore() {
-  let unread = false;
-  return {
-    read: () => unread,
-    subscribe(notify: () => void) {
-      return (
-        window.desktopBridge?.watchDotUnread?.((value) => {
-          unread = value;
-          notify();
-        }) ?? (() => {})
-      );
-    },
-  };
-}
-
 export function BotsSidebar({
   bots,
   ...rowProps
 }: BotRowProps & { bots: ReadonlyArray<EnvironmentThreadShell> }) {
   const gt = useGT();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
-  const [dotEnabled] = useDotEnabled();
-  const [updates] = useState(createDotUnreadStore);
-  const unread = useSyncExternalStore(updates.subscribe, updates.read);
-  if (bots.length === 0 && !dotEnabled) return null;
+  if (bots.length === 0) return null;
   return (
     <nav
       aria-label={gt`Bots`}
@@ -77,25 +52,6 @@ export function BotsSidebar({
           {...rowProps}
         />
       ))}
-      {dotEnabled && (
-        <Link
-          to="/dot"
-          className={botRowClassName}
-          activeProps={{ className: "border-primary/15 bg-sidebar-row-active shadow-xs" }}
-          onClick={() => {
-            if (isMobile) setOpenMobile(false);
-          }}
-        >
-          <BotAvatar compact />
-          <span className="min-w-0 flex-1 truncate text-xs font-medium">{gt`ChatGPT Dot`}</span>
-          {unread && (
-            <span className="flex shrink-0 items-center gap-1.5 text-2xs text-primary">
-              <span aria-hidden className="size-1.5 rounded-full bg-current" />
-              {gt`New update`}
-            </span>
-          )}
-        </Link>
-      )}
     </nav>
   );
 }
@@ -111,7 +67,7 @@ function BotRow({ bot, ...props }: BotRowProps & { bot: EnvironmentThreadShell }
   });
   const jumpLabel = props.jumpLabelByKey?.get(key) ?? null;
   const className = cn(
-    botRowClassName,
+    "group flex w-full items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-left hover:bg-sidebar-row-hover focus-visible:outline-2 focus-visible:outline-ring motion-safe:transition-colors",
     props.activeKey === key && "border-primary/15 bg-sidebar-row-active shadow-xs",
   );
   const handleContextMenu = (event: ReactMouseEvent) => {

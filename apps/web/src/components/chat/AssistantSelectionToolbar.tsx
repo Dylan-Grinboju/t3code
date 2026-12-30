@@ -1,5 +1,4 @@
 import { Button } from "../ui/button";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
@@ -47,16 +46,14 @@ export function AssistantSelectionToolbar({
   viewport,
   isWorking,
   threadRef,
-  onCite: citeThread,
-  onQuote,
+  onCite,
   getShortcutContext,
   onAskInSideChat,
   readFromHere,
 }: {
   viewport: HTMLElement | null;
   isWorking: boolean;
-  threadRef: ScopedThreadRef | null;
-  onQuote?: (text: string, comment?: string) => boolean;
+  threadRef: ScopedThreadRef;
   onCite?: (citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor) => boolean;
   getShortcutContext?: ((target?: EventTarget | null) => ShortcutMatchContext) | undefined;
   /** Starts a side chat whose unsent draft cites the selection; false keeps the selection. */
@@ -67,23 +64,14 @@ export function AssistantSelectionToolbar({
     readonly read: (messageId: MessageId, node: Node, offset: number) => void;
   };
 }) {
-  type Passage = Omit<AssistantCitation, keyof ScopedThreadRef>;
-  const onCite = threadRef
-    ? citeThread &&
-      ((passage: Passage, source: AssistantCitationSourceAnchor) =>
-        citeThread({ ...threadRef, ...passage }, source))
-    : onQuote && (({ text, comment }: Passage) => onQuote(text, comment));
-  const scope = threadRef && scopedThreadKey(threadRef);
-  const [capturedSelection, setSelection] = useState<{
-    scope: string | null;
-    citation: Passage;
+  const [selection, setSelection] = useState<{
+    citation: AssistantCitation;
     placement: Pick<
       Parameters<typeof resolveSelectionToolbarPosition>[0],
       "bounds" | "selection" | "anchorLeft" | "release"
     >;
     sourceAnchor: AssistantCitationSourceAnchor;
   } | null>(null);
-  const selection = capturedSelection?.scope === scope ? capturedSelection : null;
   const toolbarRef = useRef<HTMLDivElement>(null);
   const citeButtonRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
@@ -201,10 +189,10 @@ export function AssistantSelectionToolbar({
         return;
       }
       setSelection({
-        scope,
         sourceAnchor: { source: captured.source, range: captured.range, viewport },
         citation: {
           version: 1,
+          ...threadRef,
           messageId: MessageId.make(messageId),
           ...captured.selector,
         },
@@ -235,7 +223,7 @@ export function AssistantSelectionToolbar({
       actions.dispose();
       actionsRef.current = null;
     };
-  }, [hiddenThread, scope, view, viewport]);
+  }, [hiddenThread, threadRef, view, viewport]);
 
   useTypeToCiteListener(selection !== null && !hiddenThread, (comment) => {
     if (
@@ -276,9 +264,8 @@ export function AssistantSelectionToolbar({
     dismiss();
     return true;
   };
-  const citation = threadRef && { ...threadRef, ...selection.citation };
   const askInSideChat = () => {
-    if (tooLong || !citation || !onAskInSideChat?.(citation)) return;
+    if (tooLong || !onAskInSideChat?.(selection.citation)) return;
     view.getSelection()?.removeAllRanges();
     dismiss();
   };
@@ -291,19 +278,16 @@ export function AssistantSelectionToolbar({
     dismiss();
   };
   if (!onCite && !onAskInSideChat && !readable) return null;
-  const menu = {
-    ref: toolbarRef,
-    citeButtonRef,
-    tooLong,
-    onCite: onCite && cite,
-    onAskInSideChat: onAskInSideChat && askInSideChat,
-    onRead: readable ? read : undefined,
-    dismiss,
-  };
-  const container = portalContainer ?? document.body;
-  if (!citation || !threadRef) return createPortal(<AssistantSelectionMenu {...menu} />, container);
   return createPortal(
-    <AssistantSelectionMenu {...menu}>
+    <AssistantSelectionMenu
+      ref={toolbarRef}
+      citeButtonRef={citeButtonRef}
+      tooLong={tooLong}
+      onCite={onCite && cite}
+      onAskInSideChat={onAskInSideChat && askInSideChat}
+      onRead={readable ? read : undefined}
+      dismiss={dismiss}
+    >
       <Button
         type="button"
         size="sm"
@@ -311,7 +295,7 @@ export function AssistantSelectionToolbar({
         disabled={tooLong}
         aria-label={gt`Pin selection to shelf`}
         onClick={() => {
-          if (!useThreadShelfStore.getState().pin(citation)) {
+          if (!useThreadShelfStore.getState().pin(selection.citation)) {
             toastManager.add({
               type: "error",
               title: gt`Could not save the shelf on this device`,
@@ -327,7 +311,7 @@ export function AssistantSelectionToolbar({
       </Button>
       <StartThreadFromSelectionButton
         threadRef={threadRef}
-        citation={citation}
+        citation={selection.citation}
         disabled={tooLong}
         onStart={() => {
           view.getSelection()?.removeAllRanges();
@@ -335,6 +319,6 @@ export function AssistantSelectionToolbar({
         }}
       />
     </AssistantSelectionMenu>,
-    container,
+    portalContainer ?? document.body,
   );
 }

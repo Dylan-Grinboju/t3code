@@ -14,10 +14,6 @@ export function isAppModalPage(pathname: string) {
   );
 }
 
-export function isDotPage(pathname: string) {
-  return pathname === "/dot" || pathname === "/dot/";
-}
-
 export function isSidebarUtilityPage(pathname: string) {
   return (
     pathname.startsWith("/projects/") ||
@@ -43,14 +39,12 @@ export function isShellLessPage(pathname: string) {
 const isImporterPage = (pathname: string) => /^\/welcome\/?$/.test(pathname);
 
 let mainAppHref: string | null = null;
-let dotReturnHref: string | null = null;
-export type ChatTarget = ThreadRouteTarget | { kind: "dot" };
 interface AppModalReturnLocation {
   readonly href: string;
   readonly historyIndex: number;
   /** Whether the history entry is exactly `href`, so it can be stepped back to. */
   readonly isHistoryEntry: boolean;
-  readonly threadTarget: ChatTarget | null;
+  readonly threadTarget: ThreadRouteTarget | null;
   /** The project importer opened from Settings, directly over its entries. */
   readonly isImporterOverAppModal: boolean;
 }
@@ -83,8 +77,6 @@ function dismissAppModalEntries(keys: readonly string[]) {
 
 /** Remembers where Settings, Usage, and the utility pages lead back to. */
 export function startMainAppLocationTracking(router: AnyRouter): () => void {
-  mainAppHref = null;
-  dotReturnHref = null;
   initialHistoryIndex = router.state.location.state.__TSR_index;
   appModalReturnLocations = [];
   const record = () => {
@@ -129,15 +121,10 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
       href,
       historyIndex,
       isHistoryEntry: href === router.state.location.href,
-      threadTarget: isDotPage(pathname)
-        ? { kind: "dot" }
-        : resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {}),
+      threadTarget: resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {}),
       isImporterOverAppModal: isOverAppModal && isImporterPage(pathname),
     });
-    if (!isSidebarUtilityPage(pathname)) {
-      mainAppHref = href;
-      if (!isDotPage(pathname)) dotReturnHref = href;
-    }
+    if (!isSidebarUtilityPage(pathname)) mainAppHref = href;
   };
   record();
   // Forward onto a dismissed modal returns to the page it closed to instead of reopening it.
@@ -157,11 +144,6 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
 /** The thread Settings or Usage opened over, for views mounted while the modal is open. */
 export function getAppModalReturnThreadTarget() {
   return appModalReturnLocations.at(-1)?.threadTarget ?? null;
-}
-
-export function useCloseDot() {
-  const navigate = useNavigate();
-  return () => navigate({ href: dotReturnHref ?? "/" });
 }
 
 export function useNavigateToMainApp() {

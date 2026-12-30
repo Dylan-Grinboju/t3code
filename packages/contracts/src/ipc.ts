@@ -2,12 +2,7 @@ import * as Schema from "effect/Schema";
 import type { DatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
-import {
-  getProviderAttachmentLimitError,
-  isProviderSendTurnSupportedImageMimeType,
-  SnapShotSource,
-  UploadChatImageAttachment,
-} from "./chatAttachment.ts";
+import { SnapShotSource } from "./chatAttachment.ts";
 import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
@@ -1173,77 +1168,7 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
-export const DESKTOP_DOT_MAX_IMAGES = 10;
-const DESKTOP_DOT_MAX_IMAGE_NAME_LENGTH = 128;
-
-export function isValidDotImageName(name: string) {
-  return (
-    name.trim() !== "" &&
-    name.length <= DESKTOP_DOT_MAX_IMAGE_NAME_LENGTH &&
-    !/[\\/\p{Cc}]/u.test(name)
-  );
-}
-
-const dotImages = Schema.Array(UploadChatImageAttachment).check(
-  Schema.isMaxLength(DESKTOP_DOT_MAX_IMAGES),
-  Schema.makeFilter((images) => getProviderAttachmentLimitError(images) ?? true),
-  Schema.makeFilter((images) =>
-    images.every(({ name, mimeType, dataUrl, sizeBytes }) => {
-      const prefix = "data:" + mimeType + ";base64,";
-      return (
-        isValidDotImageName(name) &&
-        isProviderSendTurnSupportedImageMimeType(mimeType) &&
-        dataUrl.startsWith(prefix) &&
-        sizeBytes > 0 &&
-        dataUrl.length === prefix.length + Math.ceil(sizeBytes / 3) * 4
-      );
-    }),
-  ),
-);
-
-export const DesktopDotCommandSchema = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal("send"),
-    text: Schema.String,
-    images: Schema.optional(dotImages),
-  }).check(Schema.makeFilter(({ text, images }) => /\S/.test(text) || !!images?.length)),
-  Schema.Struct({ type: Schema.Literal("older") }),
-]);
-export type DesktopDotCommand = typeof DesktopDotCommandSchema.Type;
-
-export const DesktopDotSnapshotSchema = Schema.Struct({
-  type: Schema.Literal("snapshot"),
-  hasOlder: Schema.Boolean,
-  name: Schema.String,
-  connected: Schema.Boolean,
-  messages: Schema.Array(
-    Schema.Struct({
-      id: Schema.String,
-      mine: Schema.Boolean,
-      time: Schema.String,
-      text: Schema.String,
-      fileNames: Schema.optional(Schema.Array(Schema.String)),
-    }),
-  ),
-});
-export type DesktopDotSnapshot = typeof DesktopDotSnapshotSchema.Type;
-
-export const DesktopDotEventSchema = Schema.Union([
-  DesktopDotSnapshotSchema,
-  Schema.Struct({ type: Schema.Literals(["sent", "older"]), ok: Schema.Boolean }),
-]);
-export type DesktopDotEvent = typeof DesktopDotEventSchema.Type;
-
-export interface DesktopDotSession {
-  close: () => void;
-  send: (text: string, images?: readonly UploadChatImageAttachment[]) => Promise<void>;
-  loadOlder: () => Promise<void>;
-}
-
 export interface DesktopBridge {
-  setDotEnabled?: (enabled: boolean) => void;
-  watchDotUnread?: (receive: (unread: boolean) => void) => () => void;
-  watchDot?: (receive: (event: DesktopDotEvent | null) => void) => DesktopDotSession;
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
   chooseCustomFrontend?: () => Promise<void>;

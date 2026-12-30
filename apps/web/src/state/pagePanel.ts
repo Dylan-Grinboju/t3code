@@ -1,6 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useLocation } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
@@ -8,16 +6,6 @@ import * as Atom from "effect/reactivity/Atom";
 import { ISSUES_PANEL_REF, PULL_REQUESTS_PANEL_REF } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentSummaries } from "./presentation";
-import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
-
-const dotPanelAtom = Atom.make((get) => {
-  const local = get(primaryEnvironmentIdAtom);
-  return local ? scopeThreadRef(local, ThreadId.make("dot-panel")) : null;
-});
-
-export function useDotPanelRef() {
-  return useAtomValue(dotPanelAtom);
-}
 
 const NO_PANEL_ATOM = Atom.make<ScopedThreadRef | null>(null);
 const pullRequestsPanelAtom = Atom.make((get) =>
@@ -29,7 +17,6 @@ const issuesPanelAtom = Atom.make((get) =>
 
 function pagePanelAtom(pathname: string): Atom.Atom<ScopedThreadRef | null> {
   if (pathname === "/pull-requests") return pullRequestsPanelAtom;
-  if (pathname === "/dot" || pathname === "/dot/") return dotPanelAtom;
   if (pathname === "/issues") return issuesPanelAtom;
   return NO_PANEL_ATOM;
 }

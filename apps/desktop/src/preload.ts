@@ -1,7 +1,4 @@
-import type { UploadChatImageAttachment } from "@t3tools/contracts/chatAttachment";
 import type {
-  DesktopDotCommand,
-  DesktopDotEvent,
   DesktopBridge,
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
@@ -108,64 +105,10 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
   return result as Awaited<ReturnType<DesktopBridge["ensureSshEnvironment"]>>;
 }
 
-let dotReaderId = 0;
-const dotAvailable = ipcRenderer.sendSync(IpcChannels.DOT_AVAILABLE) === true;
-let dotUnread = false;
-const dotUnreadListeners = new Set<(unread: boolean) => void>();
-if (dotAvailable) {
-  ipcRenderer.on(IpcChannels.DOT_UNREAD, (_, unread: boolean) => {
-    dotUnread = unread;
-    for (const listener of dotUnreadListeners) listener(unread);
-  });
-}
-
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
 let cachedLocalEnvironmentEnabled: boolean | undefined;
 
 contextBridge.exposeInMainWorld("desktopBridge", {
-  ...(dotAvailable
-    ? {
-        setDotEnabled: (enabled: boolean) => {
-          void ipcRenderer
-            .invoke(IpcChannels.DOT_READER, { id: null, open: enabled })
-            .catch(() => {});
-        },
-        watchDotUnread: (receive: (unread: boolean) => void) => {
-          dotUnreadListeners.add(receive);
-          receive(dotUnread);
-          return () => {
-            dotUnreadListeners.delete(receive);
-          };
-        },
-        watchDot: (receive: (snapshot: DesktopDotEvent | null) => void) => {
-          const id = String(++dotReaderId);
-          const listener = (_: unknown, key: string, snapshot: DesktopDotEvent | null) => {
-            if (id === key) receive(snapshot);
-          };
-          ipcRenderer.on(IpcChannels.DOT_SNAPSHOT, listener);
-          void ipcRenderer
-            .invoke(IpcChannels.DOT_READER, { id, open: true })
-            .catch(() => receive(null));
-          let closed = false;
-          const dispatch = async (command: DesktopDotCommand) => {
-            if (closed || !(await ipcRenderer.invoke(IpcChannels.DOT_COMMAND, { id, command }))) {
-              throw new Error("Dot command unavailable");
-            }
-          };
-          return {
-            send: (text: string, images?: readonly UploadChatImageAttachment[]) =>
-              dispatch({ type: "send", text, ...(images?.length ? { images } : {}) }),
-            loadOlder: () => dispatch({ type: "older" }),
-            close: () => {
-              if (closed) return;
-              closed = true;
-              ipcRenderer.removeListener(IpcChannels.DOT_SNAPSHOT, listener);
-              void ipcRenderer.invoke(IpcChannels.DOT_READER, { id, open: false }).catch(() => {});
-            },
-          };
-        },
-      }
-    : {}),
   connectConfig: __T3CODE_BUILD_CONNECT_CONFIG__,
   isCustomFrontend: () => ipcRenderer.sendSync(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL) === true,
   restoreBundledFrontend: () => ipcRenderer.invoke(IpcChannels.RESTORE_BUNDLED_FRONTEND_CHANNEL),

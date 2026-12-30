@@ -5,39 +5,27 @@ import { useState } from "react";
 import {
   getAppModalReturnThreadTarget,
   isAppModalPage,
-  isDotPage,
-  type ChatTarget,
 } from "../components/sidebar/mainAppLocation";
+import type { ThreadRouteTarget } from "../threadRoutes";
 import { useThreadRouteTarget } from "./useThreadRouteTarget";
 
-function threadRouteTargetKey(target: ChatTarget | null) {
+function threadRouteTargetKey(target: ThreadRouteTarget | null) {
   if (!target) return null;
-  if (target.kind === "dot") return "dot";
   return target.kind === "server" ? scopedThreadKey(target.threadRef) : target.draftId;
 }
 
 /** Settings and Usage render over the thread that opened them; that thread stays the shown one. */
 export function useShownThreadRouteTarget() {
-  const thread = useThreadRouteTarget();
+  const routeTarget = useThreadRouteTarget();
   // Read matches, not location, so this agrees with the params useThreadRouteTarget reads.
-  const page = useMatches({
-    select: (matches) => {
-      const path = matches.at(-1)?.pathname ?? "";
-      return isAppModalPage(path) ? "modal" : isDotPage(path) ? "dot" : "thread";
-    },
+  const modalOpen = useMatches({
+    select: (matches) => matches.some((match) => isAppModalPage(match.pathname)),
   });
-  const modalOpen = page === "modal";
-  const routeTarget: ChatTarget | null = page === "dot" ? { kind: "dot" } : thread;
   const [backgroundTarget, setBackgroundTarget] = useState(() =>
     modalOpen ? getAppModalReturnThreadTarget() : routeTarget,
   );
   if (!modalOpen && threadRouteTargetKey(backgroundTarget) !== threadRouteTargetKey(routeTarget)) {
     setBackgroundTarget(routeTarget);
   }
-  const shown = modalOpen ? backgroundTarget : routeTarget;
-  return {
-    shownTarget: shown?.kind === "dot" ? null : shown,
-    showDot: shown?.kind === "dot",
-    modalOpen,
-  };
+  return { shownTarget: modalOpen ? backgroundTarget : routeTarget, modalOpen };
 }

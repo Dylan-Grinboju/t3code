@@ -13,7 +13,6 @@ import { DEFAULT_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import * as Schema from "effect/Schema";
 import { mSource, msg, useMessages, type Msg } from "gt-react";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
-import { isDotSupported } from "../../hooks/useDotEnabled";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import type { MessageResolver } from "../../i18n/messages";
@@ -64,7 +63,6 @@ export interface SettingsSearchItem {
   readonly searchTerms?: ReadonlyArray<string | Msg>;
   readonly scope?: SettingsSearchScope;
   readonly desktopOnly?: boolean;
-  readonly requiresDot?: boolean;
   readonly macOnly?: boolean;
   readonly nonMacOnly?: boolean;
   readonly windowsOnly?: boolean;
@@ -474,13 +472,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Type to cite"),
     to: "/settings/fork",
     searchTerms: ["cite citation quote selection selected text typing type comment keyboard"],
-  },
-  {
-    id: "fork-chatgpt-dot",
-    title: msg("ChatGPT Dot"),
-    to: "/settings/fork",
-    requiresDot: true,
-    searchTerms: ["chat bots sidebar primary dot messages notifications"],
   },
   {
     id: "browser-trust-slack-links",
@@ -2135,7 +2126,6 @@ export function settingsForThisPlatform(
   return items.filter(
     (item) =>
       (isElectron || item.desktopOnly !== true) &&
-      (!item.requiresDot || isDotSupported()) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&
       (!item.nonMacOnly || !isMacPlatform(platform)) &&

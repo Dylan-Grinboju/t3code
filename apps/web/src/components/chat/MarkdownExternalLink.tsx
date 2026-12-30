@@ -19,16 +19,10 @@ function sourceControlHostIcon(host: string): ReactNode {
   return <Icon className={MARKDOWN_LINK_FAVICON_CLASS_NAME} />;
 }
 
-const MarkdownLinkFavicon = memo(function MarkdownLinkFavicon({
-  host,
-  localOnly,
-}: {
-  host: string;
-  localOnly: boolean;
-}) {
+const MarkdownLinkFavicon = memo(function MarkdownLinkFavicon({ host }: { host: string }) {
   const [failedHost, setFailedHost] = useState<string | null>(null);
   const brandIcon = sourceControlHostIcon(host);
-  const faviconUrl = brandIcon || localOnly ? null : faviconUrlForOrigin(`https://${host}`);
+  const faviconUrl = brandIcon ? null : faviconUrlForOrigin(`https://${host}`);
   return (
     <span className="ms-[0.25em] me-[0.2em]" aria-hidden>
       {brandIcon ? (
@@ -74,12 +68,10 @@ function breakableExternalLinkText(text: string): ReactNode[] {
 
 export function MarkdownExternalLinkContent({
   host,
-  localOnly = false,
   plainText,
   children,
 }: {
   host: string;
-  localOnly?: boolean;
   plainText: string | null;
   children: ReactNode;
 }) {
@@ -88,7 +80,7 @@ export function MarkdownExternalLinkContent({
     return (
       <>
         <span className="whitespace-nowrap">
-          <MarkdownLinkFavicon host={host} localOnly={localOnly} />
+          <MarkdownLinkFavicon host={host} />
           {plainText.slice(0, leadingLength)}
         </span>
         {breakableExternalLinkText(plainText.slice(leadingLength))}
@@ -104,7 +96,7 @@ export function MarkdownExternalLinkContent({
     return (
       <>
         <span className="whitespace-nowrap">
-          <MarkdownLinkFavicon host={host} localOnly={localOnly} />
+          <MarkdownLinkFavicon host={host} />
           {firstChild.slice(0, leadingLength)}
         </span>
         {breakableExternalLinkText(firstChild.slice(leadingLength))}
@@ -116,7 +108,7 @@ export function MarkdownExternalLinkContent({
   return (
     <>
       <span className="[overflow-wrap:anywhere]">
-        <MarkdownLinkFavicon host={host} localOnly={localOnly} />
+        <MarkdownLinkFavicon host={host} />
         {firstChild}
       </span>
       {childNodes.slice(1)}
