@@ -303,6 +303,12 @@ function createSidebarOpenStore(
   };
 }
 
+function closestHoverSurface(target: EventTarget | null) {
+  return target instanceof Element
+    ? target.closest<HTMLElement>("[data-sidebar-hover-surface]")
+    : null;
+}
+
 function SidebarProvider({
   defaultOpen = true,
   displayModes = false,
@@ -370,16 +376,27 @@ function SidebarProvider({
       <SidebarMobileContext value={mobileContextValue}>
         <div
           className={cn("group/sidebar-wrapper flex min-h-svh w-full", className)}
-          onPointerLeave={() => store.setHoverOpen(false)}
+          onPointerLeave={(event) => {
+            const wrapper = event.currentTarget;
+            const surface = closestHoverSurface(event.relatedTarget);
+            if (!surface) {
+              store.setHoverOpen(false);
+              return;
+            }
+            surface.addEventListener(
+              "pointerleave",
+              ({ relatedTarget }) => {
+                if (relatedTarget instanceof Node && wrapper.contains(relatedTarget)) return;
+                store.setHoverOpen(false);
+              },
+              { once: true },
+            );
+          }}
           onPointerMove={(event) => {
             if (!hoverOpen || event.pointerType === "touch") return;
             const panel = event.currentTarget.querySelector('[data-slot="sidebar-container"]');
             if (!panel || event.clientX <= panel.getBoundingClientRect().width) return;
-            if (
-              event.target instanceof Element &&
-              event.target.closest("[data-sidebar-hover-surface]")
-            )
-              return;
+            if (closestHoverSurface(event.target)) return;
             store.setHoverOpen(false);
           }}
           onKeyDown={(event) => {

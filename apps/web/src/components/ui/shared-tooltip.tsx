@@ -404,6 +404,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
           <TooltipPopup
             ref={popupRef}
             id={popupId}
+            data-sidebar-hover-surface=""
             anchor={state.positionAnchor ?? state.anchor}
             side={state.side ?? "top"}
             align={state.align ?? "center"}

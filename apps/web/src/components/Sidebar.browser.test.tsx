@@ -394,6 +394,41 @@ it("keeps the hover sidebar open over the part of the project filter outside it"
   await expect.element(option).not.toBeInTheDocument();
 });
 
+it("keeps the hover sidebar open while the pointer is on a tooltip", async () => {
+  await page.viewport(1280, 800);
+  using cleanup = new DisposableStack();
+  localStorage.setItem("t3code:sidebar-hover", "true");
+  cleanup.defer(() => localStorage.removeItem("t3code:sidebar-hover"));
+  const activeProject = project("active");
+  vi.mocked(useProjects).mockReturnValue([activeProject]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([threadShell(activeProject.id, 0)]);
+  vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([activeProject.environmentId]));
+  await using screen = await render(
+    <SharedTooltipProvider>
+      <SidebarProvider displayModes defaultOpen={false}>
+        <style>{appCss}</style>
+        <SidebarPanel>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarPanel>
+      </SidebarProvider>
+    </SharedTooltipProvider>,
+  );
+
+  const panel = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-container"]')!;
+  await userEvent.hover(screen.container.querySelector("[data-sidebar-hover-edge]")!);
+  await userEvent.hover(screen.getByText("Thread 0").first());
+  await userEvent.hover(screen.getByRole("button", { name: "Snooze thread" }));
+  const tooltip = page.elementLocator(document.body).getByText("Snooze thread");
+  await expect.element(tooltip).toBeVisible();
+  await userEvent.hover(tooltip);
+  expect(tooltip.element().matches(":hover")).toBe(true);
+  expect(panel.dataset.hoverOpen).toBe("true");
+
+  const wrapper = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]')!;
+  await userEvent.hover(wrapper, { position: { x: 900, y: 400 } });
+  await vi.waitFor(() => expect(panel.dataset.hoverOpen).toBeUndefined());
+});
+
 describe("sidebar render isolation", () => {
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
